@@ -6,7 +6,7 @@ import requests
 import urllib.parse
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
-app = Flask(__name__, template_folder=os.path.join(base_dir, 'templates'))
+app = Flask(__name__, template_folder=os.path.join(base_dir, 'templates', 'templates', 'templates'))
 DB_PATH = os.path.join(base_dir, 'hunter_v2.db')
 
 def init_db():
@@ -26,7 +26,7 @@ def send_ntfy_alert(title, message, url=""):
     if url:
         headers["Click"] = url
     try:
-        requests.post(f"https://ntfy.sh{topic}", data=message.encode('utf-8'), headers=headers, timeout=5)
+        requests.post("https://ntfy.sh" + topic, data=message.encode('utf-8'), headers=headers, timeout=5)
     except Exception as e:
         print("Ntfy Error:", e)
 
@@ -47,7 +47,7 @@ def hunt_product_price(product_name):
     }
 
     query = urllib.parse.quote(f'{product_name} سعر ريال')
-    rss_url = f'https://google.com{query}&hl=ar&gl=SA&ceid=SA:ar'
+    rss_url = "https://google.com" + query + "&hl=ar&gl=SA&ceid=SA:ar"
 
     try:
         res = requests.get(rss_url, headers=headers, timeout=12)
