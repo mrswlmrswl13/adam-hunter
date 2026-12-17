@@ -26,54 +26,37 @@ def send_ntfy_alert(title, message, url=""):
     if url:
         headers["Click"] = url
     try:
-        requests.post("https://ntfy.sh" + topic, data=message.encode('utf-8'), headers=headers, timeout=5)
+        ntfy_endpoint = "https://" + "ntfy.sh/" + topic
+        requests.post(ntfy_endpoint, data=message.encode('utf-8'), headers=headers, timeout=5)
     except Exception as e:
         print("Ntfy Error:", e)
 
 def hunt_product_price(product_name):
-    headers = {'User-Agent': 'Mozilla/5.0'}
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8'
+    }
     best_price = 0.0
     best_url = ''
     best_store = 'في وضع التربص...'
 
-    stores = {
-        'بنده': 'panda.sa',
-        'كارفور': 'carrefourksa.com',
-        'العثيم': 'othaimmarkets.com',
-        'أمازون': 'amazon.sa',
-        'ترينديول': 'trendyol.com',
-        'لولو': 'luluhypermarket.com',
-        'علي إكسبريس': 'aliexpress.com'
-    }
-
-    query = urllib.parse.quote(f'{product_name} سعر ريال')
-    rss_url = "https://google.com" + query + "&hl=ar&gl=SA&ceid=SA:ar"
+    query = urllib.parse.quote(product_name)
+    amazon_url = "https://www." + "amazon.sa/s?k=" + query
 
     try:
-        res = requests.get(rss_url, headers=headers, timeout=12)
+        res = requests.get(amazon_url, headers=headers, timeout=15)
         if res.status_code == 200:
-            items = re.findall(r'<item>(.*?)</item>', res.text, re.DOTALL)
-            for item in items[:15]:
-                title_m = re.search(r'<title>(.*?)</title>', item)
-                link_m = re.search(r'<link>(.*?)</link>', item)
-                title = title_m.group(1) if title_m else ''
-                link = link_m.group(1) if link_m else ''
-
-                prices = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', title, re.IGNORECASE)
-                for p_str in prices:
-                    p = float(p_str)
-                    if p > 1.0 and (best_price == 0.0 or p < best_price):
-                        best_price = p
-                        best_url = link
-                        best_store = 'عروض السعودية'
-                        for s_name, s_dom in stores.items():
-                            if s_dom in title or s_name in title:
-                                best_store = s_name
-                                break
+            prices = re.findall(r'class="a-price-whole">(\d+)', res.text)
+            for p_str in prices:
+                p = float(p_str.replace(',', ''))
+                if p > 2.0 and (best_price == 0.0 or p < best_price):
+                    best_price = p
+                    best_url = amazon_url
+                    best_store = 'أمازون السعودية'
         else:
-            best_store = f'رمز الاستجابة {res.status_code}'
+            best_store = f'حظر مؤقت ({res.status_code})'
     except Exception as e:
-        best_store = 'تعذر الاتصال'
+        best_store = 'تعذر الاتصال بالمتجر'
 
     return best_price, best_url, best_store
 
@@ -185,7 +168,7 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! الرادار وجد (' + str(hits) + ') عرض يطابق سعرك الذهبي!'})
 
-    send_ntfy_alert("تقرير الصياد الذهبي", "اكتمل الفحص بنجاح، لا توجد أسعار ذهبية حالياً.")
+    send_ntfy_alert("تقرير الصياد الذهبي", "اكتمل الفحص بنجاح، تم تحديث الأسعار في الموقع.")
     return jsonify({'message': 'اكتمل الفحص! تم تحديث الأسعار المرصودة في البطاقات.'})
 
 if __name__ == '__main__':
