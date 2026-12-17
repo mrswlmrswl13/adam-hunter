@@ -31,21 +31,45 @@ def send_ntfy_alert(title, message, url=""):
     except Exception as e:
         print("Ntfy Error:", e)
 
+def normalize_arabic(text):
+    text = text.lower()
+    text = re.sub(r'[أإآ]', 'ا', text)
+    text = re.sub(r'ة', 'ه', text)
+    text = re.sub(r'ى', 'ي', text)
+    return text
+
+def is_product_match(query_name, item_title):
+    clean_q = normalize_arabic(query_name)
+    clean_t = normalize_arabic(item_title)
+    
+    stop_words = {'شركه', 'من', 'في', 'جم', 'جرام', 'غ', 'مل', 'لتر', 'كجم', 'كيلو', 'علبه', 'كيس', 'عبوه'}
+    tokens = [w for w in re.findall(r'[\w\d]+', clean_q) if w not in stop_words]
+    
+    if not tokens:
+        return True
+        
+    for token in tokens:
+        if token.isdigit():
+            if not re.search(r'(?<!\d)' + re.escape(token) + r'(?!\d)', clean_t):
+                return False
+        else:
+            if token not in clean_t:
+                return False
+    return True
 def hunt_product_price(product_name):
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7'
     }
     best_price = 0.0
     best_url = ''
-    best_store = 'في وضع التربص...'
+    best_store = 'لم يُرصد تطابق دقيق'
 
     query = urllib.parse.quote(product_name)
     amazon_base = "https://www." + "amazon.sa"
     amazon_url = amazon_base + "/s?k=" + query
 
-    # المحاولة 1: أمازون السعودية (تجاهل الإعلانات وجلب رابط المنتج المباشر)
     try:
         res = requests.get(amazon_url, headers=headers, timeout=12)
         if res.status_code == 200:
@@ -53,6 +77,13 @@ def hunt_product_price(product_name):
             for card in cards:
                 if 'AdHolder' in card[:200] or 'برعاية' in card[:500]:
                     continue
+                
+                title_m = re.search(r'<h2[^>]*>(.*?)</h2>', card, re.DOTALL)
+                item_title = re.sub(r'<[^>]+>', ' ', title_m.group(1)).strip() if title_m else ''
+                
+                if not item_title or not is_product_match(product_name, item_title):
+                    continue
+
                 price_m = re.search(r'class="a-price-whole">(\d+)', card)
                 asin_m = re.search(r'/dp/([A-Z0-9]{10})', card)
                 if price_m:
@@ -61,10 +92,11 @@ def hunt_product_price(product_name):
                         best_price = p
                         best_url = (amazon_base + "/dp/" + asin_m.group(1)) if asin_m else amazon_url
                         best_store = 'أمازون السعودية'
+        elif res.status_code == 503:
+            best_store = 'حظر مؤقت (503)'
     except Exception:
         pass
 
-    # المحاولة 2: شبكة الأمان لباقي المتاجر السعودية في حال حظر أمازون (503)
     if best_price == 0.0:
         ddg_query = urllib.parse.quote(f"{product_name} سعر ريال السعودية")
         ddg_url = "https://html." + "https://duckduckgo.com" + ddg_query
@@ -82,6 +114,10 @@ def hunt_product_price(product_name):
             if res2.status_code == 200:
                 results = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', res2.text, re.DOTALL)
                 for block in results:
+                    clean_text = re.sub(r'<[^>]+>', ' ', block)
+                    if not is_product_match(product_name, clean_text):
+                        continue
+
                     link_m = re.search(r'href="([^"]+)"', block)
                     raw_link = link_m.group(1) if link_m else ddg_url
                     if 'uddg=' in raw_link:
@@ -90,7 +126,6 @@ def hunt_product_price(product_name):
                     else:
                         clean_link = raw_link
 
-                    clean_text = re.sub(r'<[^>]+>', ' ', block)
                     prices = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
                     for p_str in prices:
                         p = float(p_str)
