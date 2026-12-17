@@ -71,13 +71,12 @@ def hunt_product_price(product_name):
     }
     best_price = 0.0
     best_url = ''
-    best_store = 'لم يُرصد تطابق دقيق'
+    best_store = 'في وضع التربص...'
 
+    # 1. فحص أمازون السعودية
     query = urllib.parse.quote(product_name)
     amazon_base = "https://www." + "amazon.sa"
     amazon_url = amazon_base + "/s?k=" + query
-
-    # المحاولة 1: أمازون السعودية مباشرة
     try:
         res = requests.get(amazon_url, headers=headers, timeout=10)
         if res.status_code == 200:
@@ -85,13 +84,10 @@ def hunt_product_price(product_name):
             for card in cards:
                 if 'AdHolder' in card[:200] or 'برعاية' in card[:500]:
                     continue
-                
                 title_m = re.search(r'<h2[^>]*>(.*?)</h2>', card, re.DOTALL)
                 item_title = re.sub(r'<[^>]+>', ' ', title_m.group(1)).strip() if title_m else ''
-                
                 if not item_title or not is_product_match(product_name, item_title):
                     continue
-
                 price_m = re.search(r'class="a-price-whole">(\d+)', card)
                 asin_m = re.search(r'/dp/([A-Z0-9]{10})', card)
                 if price_m:
@@ -103,52 +99,51 @@ def hunt_product_price(product_name):
     except Exception:
         pass
 
-    # المحاولة 2: شبكة الأمان المصححة لجميع المتاجر السعودية (بنده، كارفور، العثيم، أمازون، لولو)
-    if best_price == 0.0:
-        ddg_query = urllib.parse.quote(f"{product_name} سعر ريال")
-        ddg_domain = "html.duckduckgo" + ".com"
-        ddg_url = f"https://{ddg_domain}/html/?q={ddg_query}"
-        stores = {
-            'panda.sa': 'بنده',
-            'carrefourksa.com': 'كارفور',
-            'othaimmarkets.com': 'العثيم',
-            'amazon.sa': 'أمازون السعودية',
-            'trendyol.com': 'ترينديول',
-            'luluhypermarket.com': 'لولو ماركت',
-            'aliexpress.com': 'علي إكسبريس',
-            'danube.sa': 'الدانوب',
-            'tamimimarkets.com': 'أسواق التميمي'
-        }
-        try:
-            res2 = requests.get(ddg_url, headers=headers, timeout=12)
-            if res2.status_code == 200:
-                results = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', res2.text, re.DOTALL)
-                for block in results:
-                    clean_text = re.sub(r'<[^>]+>', ' ', block)
-                    if not is_product_match(product_name, clean_text):
-                        continue
+    # 2. الاستمرار في الدوران على باقي المتاجر ومقارنة أسعارها مع أمازون لاختيار الأرخص
+    stores_list = [
+        ('panda.sa', 'بنده'),
+        ('carrefourksa.com', 'كارفور'),
+        ('othaimmarkets.com', 'العثيم'),
+        ('luluhypermarket.com', 'لولو ماركت'),
+        ('danube.sa', 'الدانوب'),
+        ('tamimimarkets.com', 'أسواق التميمي'),
+        ('trendyol.com', 'ترينديول'),
+        ('aliexpress.com', 'علي إكسبريس')
+    ]
+    
+    ddg_query = urllib.parse.quote(f"{product_name} سعر ريال")
+    ddg_domain = "html.duckduckgo" + ".com"
+    ddg_url = f"https://{ddg_domain}/html/?q={ddg_query}"
+    try:
+        res2 = requests.get(ddg_url, headers=headers, timeout=12)
+        if res2.status_code == 200:
+            results = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', res2.text, re.DOTALL)
+            for block in results:
+                clean_text = re.sub(r'<[^>]+>', ' ', block)
+                if not is_product_match(product_name, clean_text):
+                    continue
 
-                    link_m = re.search(r'href="([^"]+)"', block)
-                    raw_link = link_m.group(1) if link_m else ddg_url
-                    if 'uddg=' in raw_link:
-                        parsed = urllib.parse.parse_qs(urllib.parse.urlparse(raw_link).query)
-                        clean_link = parsed.get('uddg', [ddg_url])[0]
-                    else:
-                        clean_link = raw_link
+                link_m = re.search(r'href="([^"]+)"', block)
+                raw_link = link_m.group(1) if link_m else ddg_url
+                if 'uddg=' in raw_link:
+                    parsed = urllib.parse.parse_qs(urllib.parse.urlparse(raw_link).query)
+                    clean_link = parsed.get('uddg', [ddg_url])[0]
+                else:
+                    clean_link = raw_link
 
-                    prices = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
-                    for p_str in prices:
-                        p = float(p_str)
-                        if p > 3.0 and (best_price == 0.0 or p < best_price):
-                            best_price = p
-                            best_url = clean_link
-                            best_store = 'عروض السعودية'
-                            for dom, s_name in stores.items():
-                                if dom in clean_link or dom in clean_text or s_name in clean_text:
-                                    best_store = s_name
-                                    break
-        except Exception:
-            pass
+                prices = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
+                for p_str in prices:
+                    p = float(p_str)
+                    if p > 3.0 and (best_price == 0.0 or p < best_price):
+                        best_price = p
+                        best_url = clean_link
+                        best_store = 'عروض السعودية'
+                        for dom, s_name in stores_list:
+                            if dom in clean_link or dom in clean_text or s_name in clean_text:
+                                best_store = s_name
+                                break
+    except Exception:
+        pass
 
     return best_price, best_url, best_store
 
@@ -240,28 +235,32 @@ def delete_target(target_id):
 def run_radar():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT id, product_name, target_price FROM golden_hunter")
+    c.execute("SELECT id, product_name, target_price, current_price FROM golden_hunter")
     rows = c.fetchall()
     hits = 0
 
     for r in rows:
-        t_id, p_name, target_p = r[0], r[1], r[2]
+        t_id, p_name, target_p, old_price = r[0], r[1], r[2], r[3]
         found_price, found_url, found_store = hunt_product_price(p_name)
-        c.execute("UPDATE golden_hunter SET current_price = ?, product_url = ?, found_store = ? WHERE id = ?",
-                  (found_price, found_url, found_store, t_id))
-        if found_price > 0 and found_price <= target_p:
-            hits += 1
-            msg = f"المنتج: {p_name}\nالسعر: {found_price} ريال (المستهدف: {target_p})\nالمتجر: {found_store}"
-            send_ntfy_alert("صيد ذهبي جديد! 🎯", msg, found_url)
+        
+        # إذا وجد سعراً أقل من السعر المسجل سابقاً أو كان أول رصد، يقوم بتحديث البطاقة وإرسال تنبيه
+        if found_price > 0 and (old_price == 0 or found_price < old_price):
+            c.execute("UPDATE golden_hunter SET current_price = ?, product_url = ?, found_store = ? WHERE id = ?",
+                      (found_price, found_url, found_store, t_id))
+            if found_price <= target_p:
+                hits += 1
+                msg = f"المنتج: {p_name}\nالسعر الجديد الأقل: {found_price} ريال (المستهدف: {target_p})\nالمتجر: {found_store}"
+                send_ntfy_alert("صيد ذهبي جديد! 🎯", msg, found_url)
+        elif old_price == 0:
+            c.execute("UPDATE golden_hunter SET found_store = ? WHERE id = ?", (found_store, t_id))
 
     conn.commit()
     conn.close()
 
     if hits > 0:
-        return jsonify({'message': 'صيد ذهبي! الرادار وجد (' + str(hits) + ') عرض يطابق سعرك الذهبي!'})
+        return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أقل من السابق!'})
 
-    send_ntfy_alert("تقرير الصياد الذهبي", "اكتمل الفحص بنجاح، تم تحديث الأسعار في الموقع.")
-    return jsonify({'message': 'اكتمل الفحص! تم تحديث الأسعار المرصودة في البطاقات.'})
+    return jsonify({'message': 'اكتملت الدورة! الرادار يتربص لأي هبوط جديد في الأسعار.'})
 
 if __name__ == '__main__':
     app.run(debug=True)
