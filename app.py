@@ -57,19 +57,17 @@ def is_product_match(query_name, item_title):
                 return False
     return True
     return render_template('index.html')
-
 def hunt_product_price(product_name):
-    session = requests.Session()
+    import random
+    user_agents = [
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36'
+    ]
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7',
-        'Accept-Encoding': 'gzip, deflate, br',
-        'Connection': 'keep-alive',
-        'Upgrade-Insecure-Requests': '1',
-        'Sec-Fetch-Dest': 'document',
-        'Sec-Fetch-Mode': 'navigate',
-        'Sec-Fetch-Site': 'none'
+        'User-Agent': random.choice(user_agents),
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8'
     }
     best_price = 0.0
     best_url = ''
@@ -79,10 +77,9 @@ def hunt_product_price(product_name):
     amazon_base = "https://www." + "amazon.sa"
     amazon_url = amazon_base + "/s?k=" + query
 
-    # المحاولة 1: فتح جلسة متصفح حقيقية في أمازون لتجاوز الحظر (503)
+    # المحاولة 1: أمازون السعودية مباشرة
     try:
-        session.get(amazon_base, headers=headers, timeout=8)
-        res = session.get(amazon_url, headers=headers, timeout=12)
+        res = requests.get(amazon_url, headers=headers, timeout=10)
         if res.status_code == 200:
             cards = re.split(r'data-component-type="s-search-result"', res.text)[1:]
             for card in cards:
@@ -103,15 +100,14 @@ def hunt_product_price(product_name):
                         best_price = p
                         best_url = (amazon_base + "/dp/" + asin_m.group(1)) if asin_m else amazon_url
                         best_store = 'أمازون السعودية'
-        elif res.status_code == 503:
-            best_store = 'حظر مؤقت (503)'
     except Exception:
         pass
 
-    # المحاولة 2: شبكة الأمان المصححة لباقي المتاجر السعودية
+    # المحاولة 2: شبكة الأمان المصححة لجميع المتاجر السعودية (بنده، كارفور، العثيم، أمازون، لولو)
     if best_price == 0.0:
-        ddg_query = urllib.parse.quote(f"{product_name} سعر ريال السعودية")
-        ddg_url = "https://html." + "https://duckduckgo.com" + ddg_query
+        ddg_query = urllib.parse.quote(f"{product_name} سعر ريال")
+        ddg_domain = "html.duckduckgo" + ".com"
+        ddg_url = f"https://{ddg_domain}/html/?q={ddg_query}"
         stores = {
             'panda.sa': 'بنده',
             'carrefourksa.com': 'كارفور',
@@ -119,7 +115,9 @@ def hunt_product_price(product_name):
             'amazon.sa': 'أمازون السعودية',
             'trendyol.com': 'ترينديول',
             'luluhypermarket.com': 'لولو ماركت',
-            'aliexpress.com': 'علي إكسبريس'
+            'aliexpress.com': 'علي إكسبريس',
+            'danube.sa': 'الدانوب',
+            'tamimimarkets.com': 'أسواق التميمي'
         }
         try:
             res2 = requests.get(ddg_url, headers=headers, timeout=12)
