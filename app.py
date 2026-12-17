@@ -33,22 +33,22 @@ def send_ntfy_alert(title, message, url=""):
 
 def hunt_product_price(product_name):
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7'
     }
     best_price = 0.0
     best_url = ''
-    best_store = 'لم يُرصد عرض حالياً'
+    best_store = 'في وضع التربص...'
 
     query = urllib.parse.quote(product_name)
     amazon_base = "https://www." + "amazon.sa"
     amazon_url = amazon_base + "/s?k=" + query
 
+    # المحاولة 1: أمازون السعودية (تجاهل الإعلانات وجلب رابط المنتج المباشر)
     try:
-        res = requests.get(amazon_url, headers=headers, timeout=15)
+        res = requests.get(amazon_url, headers=headers, timeout=12)
         if res.status_code == 200:
-            # تقسيم الصفحة إلى بطاقات منتجات حقيقية وتجاهل الإعلانات الممولة
             cards = re.split(r'data-component-type="s-search-result"', res.text)[1:]
             for card in cards:
                 if 'AdHolder' in card[:200] or 'برعاية' in card[:500]:
@@ -61,10 +61,49 @@ def hunt_product_price(product_name):
                         best_price = p
                         best_url = (amazon_base + "/dp/" + asin_m.group(1)) if asin_m else amazon_url
                         best_store = 'أمازون السعودية'
-        else:
-            best_store = f'حظر مؤقت ({res.status_code})'
     except Exception:
-        best_store = 'تعذر الاتصال بالمتجر'
+        pass
+
+    # المحاولة 2: شبكة الأمان لباقي المتاجر السعودية في حال حظر أمازون (503)
+    if best_price == 0.0:
+        ddg_query = urllib.parse.quote(f"{product_name} سعر ريال السعودية")
+        ddg_url = "https://html." + "https://duckduckgo.com" + ddg_query
+        stores = {
+            'panda.sa': 'بنده',
+            'carrefourksa.com': 'كارفور',
+            'othaimmarkets.com': 'العثيم',
+            'amazon.sa': 'أمازون السعودية',
+            'trendyol.com': 'ترينديول',
+            'luluhypermarket.com': 'لولو ماركت',
+            'aliexpress.com': 'علي إكسبريس'
+        }
+        try:
+            res2 = requests.get(ddg_url, headers=headers, timeout=12)
+            if res2.status_code == 200:
+                results = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', res2.text, re.DOTALL)
+                for block in results:
+                    link_m = re.search(r'href="([^"]+)"', block)
+                    raw_link = link_m.group(1) if link_m else ddg_url
+                    if 'uddg=' in raw_link:
+                        parsed = urllib.parse.parse_qs(urllib.parse.urlparse(raw_link).query)
+                        clean_link = parsed.get('uddg', [ddg_url])[0]
+                    else:
+                        clean_link = raw_link
+
+                    clean_text = re.sub(r'<[^>]+>', ' ', block)
+                    prices = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
+                    for p_str in prices:
+                        p = float(p_str)
+                        if p > 3.0 and (best_price == 0.0 or p < best_price):
+                            best_price = p
+                            best_url = clean_link
+                            best_store = 'عروض السعودية'
+                            for dom, s_name in stores.items():
+                                if dom in clean_link or dom in clean_text or s_name in clean_text:
+                                    best_store = s_name
+                                    break
+        except Exception:
+            pass
 
     return best_price, best_url, best_store
 
