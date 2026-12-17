@@ -56,11 +56,20 @@ def is_product_match(query_name, item_title):
             if token not in clean_t:
                 return False
     return True
+    return render_template('index.html')
+
 def hunt_product_price(product_name):
+    session = requests.Session()
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7'
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        'Sec-Fetch-Dest': 'document',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none'
     }
     best_price = 0.0
     best_url = ''
@@ -70,8 +79,10 @@ def hunt_product_price(product_name):
     amazon_base = "https://www." + "amazon.sa"
     amazon_url = amazon_base + "/s?k=" + query
 
+    # المحاولة 1: فتح جلسة متصفح حقيقية في أمازون لتجاوز الحظر (503)
     try:
-        res = requests.get(amazon_url, headers=headers, timeout=12)
+        session.get(amazon_base, headers=headers, timeout=8)
+        res = session.get(amazon_url, headers=headers, timeout=12)
         if res.status_code == 200:
             cards = re.split(r'data-component-type="s-search-result"', res.text)[1:]
             for card in cards:
@@ -97,6 +108,7 @@ def hunt_product_price(product_name):
     except Exception:
         pass
 
+    # المحاولة 2: شبكة الأمان المصححة لباقي المتاجر السعودية
     if best_price == 0.0:
         ddg_query = urllib.parse.quote(f"{product_name} سعر ريال السعودية")
         ddg_url = "https://html." + "https://duckduckgo.com" + ddg_query
