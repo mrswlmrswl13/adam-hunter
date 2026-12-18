@@ -88,6 +88,7 @@ def hunt_product_price(product_name):
                 title = item.get('title', '')
                 source = item.get('source', 'عروض السعودية')
                 fallback_url = f"https://google.com{urllib.parse.quote(title)}&tbm=shop&hl=ar&gl=SA"
+
                 link = item.get('link') or item.get('product_link') or fallback_url
 
                 price_str = str(item.get('price', ''))
