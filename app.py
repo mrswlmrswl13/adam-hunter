@@ -60,94 +60,93 @@ def is_product_match(query_name, item_title):
 def hunt_product_price(product_name):
     import random
     user_agents = [
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
-        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36'
+        'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
     ]
     headers = {
         'User-Agent': random.choice(user_agents),
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8',
         'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8'
     }
     best_price = 0.0
     best_url = ''
     best_store = 'في وضع التربص...'
-
-    # 1. فحص أمازون السعودية
     query = urllib.parse.quote(product_name)
-    amazon_base = "https://www." + "amazon.sa"
-    amazon_url = amazon_base + "/s?k=" + query
+
+    def check_and_update(price, url, store_name):
+        nonlocal best_price, best_url, best_store
+        if price > 3.0 and (best_price == 0.0 or price < best_price):
+            best_price = price
+            best_url = url
+            best_store = store_name
+
+    # المتجر 1: نون السعودية (واجهة البحث المباشرة)
     try:
-        res = requests.get(amazon_url, headers=headers, timeout=10)
-        if res.status_code == 200:
-            cards = re.split(r'data-component-type="s-search-result"', res.text)[1:]
-            for card in cards:
+        noon_headers = headers.copy()
+        noon_headers['x-locale'] = 'ar-sa'
+        noon_headers['x-platform'] = 'web'
+        noon_api = "https://" + "https://noon.com" + query
+        r_noon = requests.get(noon_api, headers=noon_headers, timeout=8)
+        if r_noon.status_code == 200:
+            hits = r_noon.json().get('hits', [])
+            for item in hits[:8]:
+                title = item.get('name', '') + ' ' + item.get('brand', '')
+                if is_product_match(product_name, title):
+                    p = float(item.get('sale_price') or item.get('price') or 0)
+                    sku = item.get('sku', '')
+                    url = ("https://" + "https://noon.com" + sku + "/p/") if sku else ("https://" + "https://noon.com" + query)
+                    check_and_update(p, url, 'نون')
+    except Exception:
+        pass
+
+    # المتجر 2: أمازون السعودية (صفحة البحث المباشرة)
+    try:
+        amazon_base = "https://" + "www.amazon.sa"
+        amazon_url = amazon_base + "/s?k=" + query
+        r_amz = requests.get(amazon_url, headers=headers, timeout=8)
+        if r_amz.status_code == 200:
+            cards = re.split(r'data-component-type="s-search-result"', r_amz.text)[1:]
+            for card in cards[:10]:
                 if 'AdHolder' in card[:200] or 'برعاية' in card[:500]:
                     continue
                 title_m = re.search(r'<h2[^>]*>(.*?)</h2>', card, re.DOTALL)
-                item_title = re.sub(r'<[^>]+>', ' ', title_m.group(1)).strip() if title_m else ''
-                if not item_title or not is_product_match(product_name, item_title):
-                    continue
-                price_m = re.search(r'class="a-price-whole">(\d+)', card)
-                asin_m = re.search(r'/dp/([A-Z0-9]{10})', card)
-                if price_m:
-                    p = float(price_m.group(1).replace(',', ''))
-                    if p > 3.0 and (best_price == 0.0 or p < best_price):
-                        best_price = p
-                        best_url = (amazon_base + "/dp/" + asin_m.group(1)) if asin_m else amazon_url
-                        best_store = 'أمازون السعودية'
+                title = re.sub(r'<[^>]+>', ' ', title_m.group(1)).strip() if title_m else ''
+                if title and is_product_match(product_name, title):
+                    price_m = re.search(r'class="a-price-whole">(\d+)', card)
+                    asin_m = re.search(r'/dp/([A-Z0-9]{10})', card)
+                    if price_m:
+                        p = float(price_m.group(1).replace(',', ''))
+                        url = (amazon_base + "/dp/" + asin_m.group(1)) if asin_m else amazon_url
+                        check_and_update(p, url, 'أمازون السعودية')
     except Exception:
         pass
 
-    # 2. الاستمرار في الدوران على باقي المتاجر ومقارنة أسعارها مع أمازون لاختيار الأرخص
-        stores_list = [
-        ('noon.com', 'نون'),
-        ('ananinja.com', 'نينجا'),
-        ('panda.sa', 'بنده'),
-        ('carrefourksa.com', 'كارفور'),
-        ('othaimmarkets.com', 'العثيم'),
-        ('luluhypermarket.com', 'لولو ماركت'),
-        ('danube.sa', 'الدانوب'),
-        ('tamimimarkets.com', 'أسواق التميمي'),
-        ('trendyol.com', 'ترينديول'),
-        ('aliexpress.com', 'علي إكسبريس')
+    # المتاجر 3 إلى 10: الفحص المباشر المتسلسل (نينجا، كارفور، بنده، العثيم، لولو، الدانوب، ترينديول، علي إكسبريس)
+    direct_stores = [
+        ('نينجا', "https://" + "https://ananinja.com" + query),
+        ('كارفور', "https://" + "https://carrefourksa.com" + query),
+        ('بنده', "https://" + "panda.sa/ar/catalogsearch/result/?q=" + query),
+        ('العثيم', "https://" + "https://othaimmarkets.com" + query),
+        ('لولو ماركت', "https://" + "https://luluhypermarket.com" + query),
+        ('الدانوب', "https://" + "danube.sa/search?q=" + query),
+        ('ترينديول', "https://" + "https://trendyol.com" + query),
+        ('علي إكسبريس', "https://" + "https://aliexpress.com" + query)
     ]
 
-    
-    ddg_query = urllib.parse.quote(f"{product_name} سعر ريال")
-    ddg_domain = "html.duckduckgo" + ".com"
-    ddg_url = f"https://{ddg_domain}/html/?q={ddg_query}"
-    try:
-        res2 = requests.get(ddg_url, headers=headers, timeout=12)
-        if res2.status_code == 200:
-            results = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', res2.text, re.DOTALL)
-            for block in results:
-                clean_text = re.sub(r'<[^>]+>', ' ', block)
-                if not is_product_match(product_name, clean_text):
-                    continue
-
-                link_m = re.search(r'href="([^"]+)"', block)
-                raw_link = link_m.group(1) if link_m else ddg_url
-                if 'uddg=' in raw_link:
-                    parsed = urllib.parse.parse_qs(urllib.parse.urlparse(raw_link).query)
-                    clean_link = parsed.get('uddg', [ddg_url])[0]
+    for store_name, store_url in direct_stores:
+        try:
+            r_st = requests.get(store_url, headers=headers, timeout=6)
+            if r_st.status_code == 200:
+                json_prices = re.findall(r'"(?:price|final_price|sale_price|minPrice)"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?', r_st.text)
+                if json_prices and is_product_match(product_name, r_st.text[:15000]):
+                    for p_str in json_prices[:5]:
+                        check_and_update(float(p_str), store_url, store_name)
                 else:
-                    clean_link = raw_link
-
-                prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
-                for p_str in prices:
-                    p = float(p_str.replace(',', '.'))
-
-                    if p > 3.0 and (best_price == 0.0 or p < best_price):
-                        best_price = p
-                        best_url = clean_link
-                        best_store = 'عروض السعودية'
-                        for dom, s_name in stores_list:
-                            if dom in clean_link or dom in clean_text or s_name in clean_text:
-                                best_store = s_name
-                                break
-    except Exception:
-        pass
+                    text_prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', r_st.text)
+                    for p_str in text_prices[:5]:
+                        check_and_update(float(p_str.replace(',', '.')), store_url, store_name)
+        except Exception:
+            continue
 
     return best_price, best_url, best_store
 
@@ -247,13 +246,12 @@ def run_radar():
         t_id, p_name, target_p, old_price = r[0], r[1], r[2], r[3]
         found_price, found_url, found_store = hunt_product_price(p_name)
         
-        # إذا وجد سعراً أقل من السعر المسجل سابقاً أو كان أول رصد، يقوم بتحديث البطاقة وإرسال تنبيه
         if found_price > 0 and (old_price == 0 or found_price < old_price):
             c.execute("UPDATE golden_hunter SET current_price = ?, product_url = ?, found_store = ? WHERE id = ?",
                       (found_price, found_url, found_store, t_id))
             if found_price <= target_p:
                 hits += 1
-                msg = f"المنتج: {p_name}\nالسعر الجديد الأقل: {found_price} ريال (المستهدف: {target_p})\nالمتجر: {found_store}"
+                msg = f"المنتج: {p_name}\nالسعر الأرخص: {found_price} ريال (المستهدف: {target_p})\nالمتجر: {found_store}"
                 send_ntfy_alert("صيد ذهبي جديد! 🎯", msg, found_url)
         elif old_price == 0:
             c.execute("UPDATE golden_hunter SET found_store = ? WHERE id = ?", (found_store, t_id))
@@ -262,9 +260,10 @@ def run_radar():
     conn.close()
 
     if hits > 0:
-        return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أقل من السابق!'})
+        return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة! الرادار يتربص لأي هبوط جديد في الأسعار.'})
+    return jsonify({'message': 'اكتملت الدورة على المتاجر العشرة! الرادار يتربص لأي هبوط جديد.'})
 
 if __name__ == '__main__':
     app.run(debug=True)
+        
