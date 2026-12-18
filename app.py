@@ -56,8 +56,7 @@ def is_product_match(query_name, item_title):
             if token not in clean_t:
                 return False
     return True
-    return render_template('index.html')
-        pass
+    
 
 def hunt_product_price(product_name):
     import random
