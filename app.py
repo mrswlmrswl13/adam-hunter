@@ -79,24 +79,36 @@ def hunt_product_price(product_name):
             best_store = store_name
 
     # 1. البحث الرسمي في بطاقات جوجل للتسوق (Google Shopping SA)
+        # 2. البحث المكمل في نتائج جوجل ومجلات العروض (آخر أسبوع فقط qdr:w واستبعاد السوشيال ميديا)
     try:
-        shop_endpoint = "https://" + "google.serper." + "dev/shopping"
-        payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 20}
-        r_shop = requests.post(shop_endpoint, headers=headers, json=payload, timeout=10)
-        if r_shop.status_code == 200:
-            items = r_shop.json().get('shopping', [])
-            for item in items:
-                title = item.get('title', '')
-                source = item.get('source', 'عروض السعودية')
-                link = item.get('link', '')
-                price_str = str(item.get('price', ''))
-                if is_product_match(product_name, title):
-                    m = re.search(r'(\d+(?:[.,]\d{1,2})?)', price_str)
-                    if m:
-                        p = float(m.group(1).replace(',', '.'))
-                        check_and_update(p, link, source)
+        search_endpoint = "https://" + "google.serper." + "dev/search"
+        payload2 = {"q": f"{product_name} سعر ريال", "gl": "sa", "hl": "ar", "num": 15, "tbs": "qdr:w"}
+        r_srch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=10)
+        if r_srch.status_code == 200:
+            organic = r_srch.json().get('organic', [])
+            stores_map = {
+                'noon.com': 'نون', 'ananinja.com': 'نينجا', 'panda.sa': 'بنده',
+                'carrefourksa.com': 'كارفور', 'othaimmarkets.com': 'العثيم',
+                'luluhypermarket.com': 'لولو ماركت', 'danube.sa': 'الدانوب',
+                'tawfer.sa': 'مجلة توفر', 'd4donline.com': 'مجلة D4D'
+            }
+            for res in organic:
+                link = res.get('link', '')
+                if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com']):
+                    continue
+                full_txt = res.get('title', '') + ' ' + res.get('snippet', '')
+                if is_product_match(product_name, full_txt):
+                    prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', full_txt, re.IGNORECASE)
+                    detected = 'عروض السعودية'
+                    for dom, s_name in stores_map.items():
+                        if dom in link.lower() or s_name in full_txt:
+                            detected = s_name
+                            break
+                    for p_str in prices:
+                        check_and_update(float(p_str.replace(',', '.')), link, detected)
     except Exception:
         pass
+
 
     # 2. البحث المكمل في نتائج جوجل ومجلات العروض (بنده، العثيم، الدانوب، توفر)
     try:
