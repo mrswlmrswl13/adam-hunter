@@ -87,7 +87,9 @@ def hunt_product_price(product_name):
             for item in items:
                 title = item.get('title', '')
                 source = item.get('source', 'عروض السعودية')
-                link = item.get('link', '')
+                fallback_url = f"https://google.com{urllib.parse.quote(title)}&tbm=shop&hl=ar&gl=SA"
+                link = item.get('link') or item.get('product_link') or fallback_url
+
                 price_str = str(item.get('price', ''))
                 if is_product_match(product_name, title):
                     m = re.search(r'(\d+(?:[.,]\d{1,2})?)', price_str)
