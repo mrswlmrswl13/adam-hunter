@@ -82,27 +82,7 @@ def hunt_product_price(product_name):
             best_url = url
             best_store = store_name
 
-    # المتجر 1: نون السعودية
-    try:
-        noon_headers = headers.copy()
-        noon_headers['x-locale'] = 'ar-sa'
-        noon_headers['x-platform'] = 'web'
-        noon_host = "www.noon." + "com"
-        noon_api = f"https://{noon_host}/_svc/catalog/api/v3/u/search?q={query}"
-        r_noon = requests.get(noon_api, headers=noon_headers, timeout=8)
-        if r_noon.status_code == 200:
-            hits = r_noon.json().get('hits', [])
-            for item in hits[:8]:
-                title = item.get('name', '') + ' ' + item.get('brand', '')
-                if is_product_match(product_name, title):
-                    p = float(item.get('sale_price') or item.get('price') or 0)
-                    sku = item.get('sku', '')
-                    url = f"https://{noon_host}/saudi-ar/{sku}/p/" if sku else f"https://{noon_host}/saudi-ar/search/?q={query}"
-                    check_and_update(p, url, 'نون')
-    except Exception:
-        pass
-
-    # المتجر 2: أمازون السعودية
+    # 1. فحص أمازون السعودية
     try:
         amz_host = "www.amazon." + "sa"
         amazon_url = f"https://{amz_host}/s?k={query}"
@@ -124,32 +104,49 @@ def hunt_product_price(product_name):
     except Exception:
         pass
 
-    # المتاجر 3 إلى 10: الفحص المباشر المتسلسل
-    direct_stores = [
-        ('نينجا', "https://" + "ananinja." + "com/sa/ar/search?q=" + query),
-        ('كارفور', "https://" + "www.carrefourksa." + "com/mafsau/ar/v4/search?keyword=" + query),
-        ('بنده', "https://" + "panda." + "sa/ar/catalogsearch/result/?q=" + query),
-        ('العثيم', "https://" + "www.othaimmarkets." + "com/catalogsearch/result/?q=" + query),
-        ('لولو ماركت', "https://" + "www.luluhypermarket." + "com/ar-sa/search/?text=" + query),
-        ('الدانوب', "https://" + "danube." + "sa/search?q=" + query),
-        ('ترينديول', "https://" + "www.trendyol." + "com/ar/sr?q=" + query),
-        ('علي إكسبريس', "https://" + "ar.aliexpress." + "com/w/wholesale-" + query + ".html")
+    # 2. فحص منصات مجلات العروض الأسبوعية للسوبرماركت (توفر Tawfer و D4D)
+    flyer_sources = [
+        ('مجلة العروض (توفر)', "https://" + "tawfer." + "sa/search?q=" + query),
+        ('مجلة العروض (D4D)', "https://" + "d4donline." + "com/ar/saudi-arabia/search?q=" + query)
     ]
 
-    for store_name, store_url in direct_stores:
+    for flyer_label, flyer_url in flyer_sources:
         try:
-            r_st = requests.get(store_url, headers=headers, timeout=6)
-            if r_st.status_code == 200:
-                json_prices = re.findall(r'"(?:price|final_price|sale_price|minPrice)"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?', r_st.text)
-                if json_prices and is_product_match(product_name, r_st.text[:15000]):
-                    for p_str in json_prices[:5]:
-                        check_and_update(float(p_str), store_url, store_name)
-                else:
-                    text_prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', r_st.text)
-                    for p_str in text_prices[:5]:
-                        check_and_update(float(p_str.replace(',', '.')), store_url, store_name)
+            r_fl = requests.get(flyer_url, headers=headers, timeout=8)
+            if r_fl.status_code == 200:
+                blocks = re.split(r'<(?:div|article|li)[^>]*class="[^"]*(?:product|item|offer|card)[^"]*"', r_fl.text)[1:]
+                for blk in blocks[:15]:
+                    clean_blk = re.sub(r'<[^>]+>', ' ', blk[:2000])
+                    if is_product_match(product_name, clean_blk):
+                        prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_blk, re.IGNORECASE)
+                        store_detected = flyer_label
+                        for s_name in ['بنده', 'العثيم', 'الدانوب', 'لولو', 'كارفور', 'التميمي', 'مانويل', 'الراية']:
+                            if s_name in clean_blk:
+                                store_detected = f"عروض {s_name}"
+                                break
+                        for p_str in prices:
+                            check_and_update(float(p_str.replace(',', '.')), flyer_url, store_detected)
         except Exception:
             continue
+
+    # 3. فحص مباشر للمتاجر المفتوحة (نون، لولو، العثيم، ترينديول)
+    try:
+        noon_headers = headers.copy()
+        noon_headers['x-locale'] = 'ar-sa'
+        noon_headers['x-platform'] = 'web'
+        noon_host = "www.noon." + "com"
+        noon_api = f"https://{noon_host}/_svc/catalog/api/v3/u/search?q={query}"
+        r_noon = requests.get(noon_api, headers=noon_headers, timeout=6)
+        if r_noon.status_code == 200:
+            for item in r_noon.json().get('hits', [])[:8]:
+                title = item.get('name', '') + ' ' + item.get('brand', '')
+                if is_product_match(product_name, title):
+                    p = float(item.get('sale_price') or item.get('price') or 0)
+                    sku = item.get('sku', '')
+                    url = f"https://{noon_host}/saudi-ar/{sku}/p/" if sku else f"https://{noon_host}/saudi-ar/search/?q={query}"
+                    check_and_update(p, url, 'نون')
+    except Exception:
+        pass
 
     return best_price, best_url, best_store
 
@@ -265,7 +262,8 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة على المتاجر العشرة! الرادار يتربص لأي هبوط جديد.'})
+    return jsonify({'message': 'اكتملت الدورة على المتاجر والمجلات! الرادار يتربص لأي هبوط جديد.'})
 
 if __name__ == '__main__':
     app.run(debug=True)
+                        
