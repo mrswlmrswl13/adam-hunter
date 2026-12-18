@@ -63,12 +63,12 @@ def hunt_product_price(product_name):
     import random
     user_agents = [
         'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
     ]
     headers = {
         'User-Agent': random.choice(user_agents),
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8',
-        'Accept-Language': 'ar-SA,ar;q=0.9,en;q=0.8'
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7'
     }
     best_price = 0.0
     best_url = ''
@@ -82,32 +82,50 @@ def hunt_product_price(product_name):
             best_url = url
             best_store = store_name
 
-    # 1. فحص أمازون السعودية
+    # 1. محرك جوجل للتسوق (Google Shopping - نون، نينجا، كارفور، المتاجر المحلية)
     try:
-        amz_host = "www.amazon." + "sa"
-        amazon_url = f"https://{amz_host}/s?k={query}"
-        r_amz = requests.get(amazon_url, headers=headers, timeout=8)
-        if r_amz.status_code == 200:
-            cards = re.split(r'data-component-type="s-search-result"', r_amz.text)[1:]
-            for card in cards[:10]:
-                if 'AdHolder' in card[:200] or 'برعاية' in card[:500]:
-                    continue
-                title_m = re.search(r'<h2[^>]*>(.*?)</h2>', card, re.DOTALL)
-                title = re.sub(r'<[^>]+>', ' ', title_m.group(1)).strip() if title_m else ''
-                if title and is_product_match(product_name, title):
-                    price_m = re.search(r'class="a-price-whole">(\d+)', card)
-                    asin_m = re.search(r'/dp/([A-Z0-9]{10})', card)
-                    if price_m:
-                        p = float(price_m.group(1).replace(',', ''))
-                        url = f"https://{amz_host}/dp/{asin_m.group(1)}" if asin_m else amazon_url
-                        check_and_update(p, url, 'أمازون السعودية')
+        g_host = "www.google." + "com"
+        g_shop_url = f"https://{g_host}/search?q={query}&tbm=shop&hl=ar&gl=SA"
+        r_g = requests.get(g_shop_url, headers=headers, timeout=10)
+        if r_g.status_code == 200:
+            # تقسيم بطاقات المنتجات في جوجل للتسوق
+            blocks = re.split(r'class="[^"]*(?:sh-dgr__content|sh-dlr__list-result|i0X6df|KZmu8e)[^"]*"', r_g.text)[1:]
+            if not blocks:
+                blocks = re.findall(r'<div[^>]*>(.*?)</div>', r_g.text, re.DOTALL)
+            
+            stores_map = {
+                'noon': 'نون', 'نون': 'نون',
+                'ninja': 'نينجا', 'نينجا': 'نينجا',
+                'panda': 'بنده', 'بنده': 'بنده',
+                'carrefour': 'كارفور', 'كارفور': 'كارفور',
+                'othaim': 'العثيم', 'العثيم': 'العثيم',
+                'lulu': 'لولو ماركت', 'لولو': 'لولو ماركت',
+                'danube': 'الدانوب', 'الدانوب': 'الدانوب',
+                'tamimi': 'التميمي', 'التميمي': 'التميمي',
+                'nahdi': 'النهدي', 'النهدي': 'النهدي',
+                'trendyol': 'ترينديول', 'ترينديول': 'ترينديول',
+                'aliexpress': 'علي إكسبريس'
+            }
+
+            for blk in blocks[:25]:
+                clean_txt = re.sub(r'<[^>]+>', ' ', blk[:2500])
+                if is_product_match(product_name, clean_txt):
+                    prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_txt, re.IGNORECASE)
+                    if prices:
+                        detected = 'عروض جوجل'
+                        for k, v in stores_map.items():
+                            if k in clean_txt.lower():
+                                detected = v
+                                break
+                        for p_str in prices:
+                            check_and_update(float(p_str.replace(',', '.')), g_shop_url, detected)
     except Exception:
         pass
 
-    # 2. فحص منصات مجلات العروض الأسبوعية للسوبرماركت (توفر Tawfer و D4D)
+    # 2. منصات مجلات العروض الأسبوعية للسوبرماركت (توفر Tawfer و D4D)
     flyer_sources = [
-        ('مجلة العروض (توفر)', "https://" + "tawfer." + "sa/search?q=" + query),
-        ('مجلة العروض (D4D)', "https://" + "d4donline." + "com/ar/saudi-arabia/search?q=" + query)
+        ('مجلة توفر', "https://" + "tawfer." + "sa/search?q=" + query),
+        ('مجلة D4D', "https://" + "d4donline." + "com/ar/saudi-arabia/search?q=" + query)
     ]
 
     for flyer_label, flyer_url in flyer_sources:
@@ -128,25 +146,6 @@ def hunt_product_price(product_name):
                             check_and_update(float(p_str.replace(',', '.')), flyer_url, store_detected)
         except Exception:
             continue
-
-    # 3. فحص مباشر للمتاجر المفتوحة (نون، لولو، العثيم، ترينديول)
-    try:
-        noon_headers = headers.copy()
-        noon_headers['x-locale'] = 'ar-sa'
-        noon_headers['x-platform'] = 'web'
-        noon_host = "www.noon." + "com"
-        noon_api = f"https://{noon_host}/_svc/catalog/api/v3/u/search?q={query}"
-        r_noon = requests.get(noon_api, headers=noon_headers, timeout=6)
-        if r_noon.status_code == 200:
-            for item in r_noon.json().get('hits', [])[:8]:
-                title = item.get('name', '') + ' ' + item.get('brand', '')
-                if is_product_match(product_name, title):
-                    p = float(item.get('sale_price') or item.get('price') or 0)
-                    sku = item.get('sku', '')
-                    url = f"https://{noon_host}/saudi-ar/{sku}/p/" if sku else f"https://{noon_host}/saudi-ar/search/?q={query}"
-                    check_and_update(p, url, 'نون')
-    except Exception:
-        pass
 
     return best_price, best_url, best_store
 
@@ -262,8 +261,8 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة على المتاجر والمجلات! الرادار يتربص لأي هبوط جديد.'})
+    return jsonify({'message': 'اكتملت الدورة على جوجل للتسوق والمجلات الأسبوعية!'})
 
 if __name__ == '__main__':
     app.run(debug=True)
-                        
+                
