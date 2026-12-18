@@ -58,93 +58,73 @@ def is_product_match(query_name, item_title):
     return True
     
 
+                
 def hunt_product_price(product_name):
-    import random
-    user_agents = [
-        'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
-    ]
+    api_key = "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6"
     headers = {
-        'User-Agent': random.choice(user_agents),
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7'
+        'X-API-KEY': api_key,
+        'Content-Type': 'application/json'
     }
     best_price = 0.0
     best_url = ''
     best_store = 'في وضع التربص...'
-    query = urllib.parse.quote(product_name)
 
     def check_and_update(price, url, store_name):
         nonlocal best_price, best_url, best_store
+        if 'amazon' in store_name.lower() or 'أمازون' in store_name or 'amazon.sa' in url.lower():
+            return
         if price > 3.0 and (best_price == 0.0 or price < best_price):
             best_price = price
             best_url = url
             best_store = store_name
 
-    # 1. محرك جوجل للتسوق (Google Shopping - نون، نينجا، كارفور، المتاجر المحلية)
+    # 1. البحث الرسمي في بطاقات جوجل للتسوق (Google Shopping SA)
     try:
-        g_host = "www.google." + "com"
-        g_shop_url = f"https://{g_host}/search?q={query}&tbm=shop&hl=ar&gl=SA"
-        r_g = requests.get(g_shop_url, headers=headers, timeout=10)
-        if r_g.status_code == 200:
-            # تقسيم بطاقات المنتجات في جوجل للتسوق
-            blocks = re.split(r'class="[^"]*(?:sh-dgr__content|sh-dlr__list-result|i0X6df|KZmu8e)[^"]*"', r_g.text)[1:]
-            if not blocks:
-                blocks = re.findall(r'<div[^>]*>(.*?)</div>', r_g.text, re.DOTALL)
-            
-            stores_map = {
-                'noon': 'نون', 'نون': 'نون',
-                'ninja': 'نينجا', 'نينجا': 'نينجا',
-                'panda': 'بنده', 'بنده': 'بنده',
-                'carrefour': 'كارفور', 'كارفور': 'كارفور',
-                'othaim': 'العثيم', 'العثيم': 'العثيم',
-                'lulu': 'لولو ماركت', 'لولو': 'لولو ماركت',
-                'danube': 'الدانوب', 'الدانوب': 'الدانوب',
-                'tamimi': 'التميمي', 'التميمي': 'التميمي',
-                'nahdi': 'النهدي', 'النهدي': 'النهدي',
-                'trendyol': 'ترينديول', 'ترينديول': 'ترينديول',
-                'aliexpress': 'علي إكسبريس'
-            }
-
-            for blk in blocks[:25]:
-                clean_txt = re.sub(r'<[^>]+>', ' ', blk[:2500])
-                if is_product_match(product_name, clean_txt):
-                    prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_txt, re.IGNORECASE)
-                    if prices:
-                        detected = 'عروض جوجل'
-                        for k, v in stores_map.items():
-                            if k in clean_txt.lower():
-                                detected = v
-                                break
-                        for p_str in prices:
-                            check_and_update(float(p_str.replace(',', '.')), g_shop_url, detected)
+        shop_endpoint = "https://" + "google.serper." + "dev/shopping"
+        payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 20}
+        r_shop = requests.post(shop_endpoint, headers=headers, json=payload, timeout=10)
+        if r_shop.status_code == 200:
+            items = r_shop.json().get('shopping', [])
+            for item in items:
+                title = item.get('title', '')
+                source = item.get('source', 'عروض السعودية')
+                link = item.get('link', '')
+                price_str = str(item.get('price', ''))
+                if is_product_match(product_name, title):
+                    m = re.search(r'(\d+(?:[.,]\d{1,2})?)', price_str)
+                    if m:
+                        p = float(m.group(1).replace(',', '.'))
+                        check_and_update(p, link, source)
     except Exception:
         pass
 
-    # 2. منصات مجلات العروض الأسبوعية للسوبرماركت (توفر Tawfer و D4D)
-    flyer_sources = [
-        ('مجلة توفر', "https://" + "tawfer." + "sa/search?q=" + query),
-        ('مجلة D4D', "https://" + "d4donline." + "com/ar/saudi-arabia/search?q=" + query)
-    ]
-
-    for flyer_label, flyer_url in flyer_sources:
-        try:
-            r_fl = requests.get(flyer_url, headers=headers, timeout=8)
-            if r_fl.status_code == 200:
-                blocks = re.split(r'<(?:div|article|li)[^>]*class="[^"]*(?:product|item|offer|card)[^"]*"', r_fl.text)[1:]
-                for blk in blocks[:15]:
-                    clean_blk = re.sub(r'<[^>]+>', ' ', blk[:2000])
-                    if is_product_match(product_name, clean_blk):
-                        prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_blk, re.IGNORECASE)
-                        store_detected = flyer_label
-                        for s_name in ['بنده', 'العثيم', 'الدانوب', 'لولو', 'كارفور', 'التميمي', 'مانويل', 'الراية']:
-                            if s_name in clean_blk:
-                                store_detected = f"عروض {s_name}"
-                                break
-                        for p_str in prices:
-                            check_and_update(float(p_str.replace(',', '.')), flyer_url, store_detected)
-        except Exception:
-            continue
+    # 2. البحث المكمل في نتائج جوجل ومجلات العروض (بنده، العثيم، الدانوب، توفر)
+    try:
+        search_endpoint = "https://" + "google.serper." + "dev/search"
+        payload2 = {"q": f"{product_name} سعر ريال", "gl": "sa", "hl": "ar", "num": 15}
+        r_srch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=10)
+        if r_srch.status_code == 200:
+            organic = r_srch.json().get('organic', [])
+            stores_map = {
+                'noon.com': 'نون', 'ananinja.com': 'نينجا', 'panda.sa': 'بنده',
+                'carrefourksa.com': 'كارفور', 'othaimmarkets.com': 'العثيم',
+                'luluhypermarket.com': 'لولو ماركت', 'danube.sa': 'الدانوب',
+                'tawfer.sa': 'مجلة توفر', 'd4donline.com': 'مجلة D4D'
+            }
+            for res in organic:
+                full_txt = res.get('title', '') + ' ' + res.get('snippet', '')
+                link = res.get('link', '')
+                if is_product_match(product_name, full_txt):
+                    prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', full_txt, re.IGNORECASE)
+                    detected = 'عروض السعودية'
+                    for dom, s_name in stores_map.items():
+                        if dom in link.lower() or s_name in full_txt:
+                            detected = s_name
+                            break
+                    for p_str in prices:
+                        check_and_update(float(p_str.replace(',', '.')), link, detected)
+    except Exception:
+        pass
 
     return best_price, best_url, best_store
 
@@ -260,8 +240,8 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة على جوجل للتسوق والمجلات الأسبوعية!'})
+    return jsonify({'message': 'اكتملت الدورة عبر محرك جوجل الرسمي!'})
 
 if __name__ == '__main__':
     app.run(debug=True)
-                
+        
