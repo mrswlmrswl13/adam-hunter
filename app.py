@@ -57,6 +57,8 @@ def is_product_match(query_name, item_title):
                 return False
     return True
     return render_template('index.html')
+        pass
+
 def hunt_product_price(product_name):
     import random
     user_agents = [
@@ -80,12 +82,13 @@ def hunt_product_price(product_name):
             best_url = url
             best_store = store_name
 
-    # المتجر 1: نون السعودية (واجهة البحث المباشرة)
+    # المتجر 1: نون السعودية
     try:
         noon_headers = headers.copy()
         noon_headers['x-locale'] = 'ar-sa'
         noon_headers['x-platform'] = 'web'
-        noon_api = "https://" + "https://noon.com" + query
+        noon_host = "www.noon." + "com"
+        noon_api = f"https://{noon_host}/_svc/catalog/api/v3/u/search?q={query}"
         r_noon = requests.get(noon_api, headers=noon_headers, timeout=8)
         if r_noon.status_code == 200:
             hits = r_noon.json().get('hits', [])
@@ -94,15 +97,15 @@ def hunt_product_price(product_name):
                 if is_product_match(product_name, title):
                     p = float(item.get('sale_price') or item.get('price') or 0)
                     sku = item.get('sku', '')
-                    url = ("https://" + "https://noon.com" + sku + "/p/") if sku else ("https://" + "https://noon.com" + query)
+                    url = f"https://{noon_host}/saudi-ar/{sku}/p/" if sku else f"https://{noon_host}/saudi-ar/search/?q={query}"
                     check_and_update(p, url, 'نون')
     except Exception:
         pass
 
-    # المتجر 2: أمازون السعودية (صفحة البحث المباشرة)
+    # المتجر 2: أمازون السعودية
     try:
-        amazon_base = "https://" + "www.amazon.sa"
-        amazon_url = amazon_base + "/s?k=" + query
+        amz_host = "www.amazon." + "sa"
+        amazon_url = f"https://{amz_host}/s?k={query}"
         r_amz = requests.get(amazon_url, headers=headers, timeout=8)
         if r_amz.status_code == 200:
             cards = re.split(r'data-component-type="s-search-result"', r_amz.text)[1:]
@@ -116,21 +119,21 @@ def hunt_product_price(product_name):
                     asin_m = re.search(r'/dp/([A-Z0-9]{10})', card)
                     if price_m:
                         p = float(price_m.group(1).replace(',', ''))
-                        url = (amazon_base + "/dp/" + asin_m.group(1)) if asin_m else amazon_url
+                        url = f"https://{amz_host}/dp/{asin_m.group(1)}" if asin_m else amazon_url
                         check_and_update(p, url, 'أمازون السعودية')
     except Exception:
         pass
 
-    # المتاجر 3 إلى 10: الفحص المباشر المتسلسل (نينجا، كارفور، بنده، العثيم، لولو، الدانوب، ترينديول، علي إكسبريس)
+    # المتاجر 3 إلى 10: الفحص المباشر المتسلسل
     direct_stores = [
-        ('نينجا', "https://" + "https://ananinja.com" + query),
-        ('كارفور', "https://" + "https://carrefourksa.com" + query),
-        ('بنده', "https://" + "panda.sa/ar/catalogsearch/result/?q=" + query),
-        ('العثيم', "https://" + "https://othaimmarkets.com" + query),
-        ('لولو ماركت', "https://" + "https://luluhypermarket.com" + query),
-        ('الدانوب', "https://" + "danube.sa/search?q=" + query),
-        ('ترينديول', "https://" + "https://trendyol.com" + query),
-        ('علي إكسبريس', "https://" + "https://aliexpress.com" + query)
+        ('نينجا', "https://" + "ananinja." + "com/sa/ar/search?q=" + query),
+        ('كارفور', "https://" + "www.carrefourksa." + "com/mafsau/ar/v4/search?keyword=" + query),
+        ('بنده', "https://" + "panda." + "sa/ar/catalogsearch/result/?q=" + query),
+        ('العثيم', "https://" + "www.othaimmarkets." + "com/catalogsearch/result/?q=" + query),
+        ('لولو ماركت', "https://" + "www.luluhypermarket." + "com/ar-sa/search/?text=" + query),
+        ('الدانوب', "https://" + "danube." + "sa/search?q=" + query),
+        ('ترينديول', "https://" + "www.trendyol." + "com/ar/sr?q=" + query),
+        ('علي إكسبريس', "https://" + "ar.aliexpress." + "com/w/wholesale-" + query + ".html")
     ]
 
     for store_name, store_url in direct_stores:
@@ -266,4 +269,3 @@ def run_radar():
 
 if __name__ == '__main__':
     app.run(debug=True)
-        
