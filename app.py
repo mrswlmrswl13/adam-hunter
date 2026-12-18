@@ -100,7 +100,9 @@ def hunt_product_price(product_name):
         pass
 
     # 2. الاستمرار في الدوران على باقي المتاجر ومقارنة أسعارها مع أمازون لاختيار الأرخص
-    stores_list = [
+        stores_list = [
+        ('noon.com', 'نون'),
+        ('ananinja.com', 'نينجا'),
         ('panda.sa', 'بنده'),
         ('carrefourksa.com', 'كارفور'),
         ('othaimmarkets.com', 'العثيم'),
@@ -110,6 +112,7 @@ def hunt_product_price(product_name):
         ('trendyol.com', 'ترينديول'),
         ('aliexpress.com', 'علي إكسبريس')
     ]
+
     
     ddg_query = urllib.parse.quote(f"{product_name} سعر ريال")
     ddg_domain = "html.duckduckgo" + ".com"
@@ -131,9 +134,10 @@ def hunt_product_price(product_name):
                 else:
                     clean_link = raw_link
 
-                prices = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
+                prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', clean_text, re.IGNORECASE)
                 for p_str in prices:
-                    p = float(p_str)
+                    p = float(p_str.replace(',', '.'))
+
                     if p > 3.0 and (best_price == 0.0 or p < best_price):
                         best_price = p
                         best_url = clean_link
