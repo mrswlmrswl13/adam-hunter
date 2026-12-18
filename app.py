@@ -70,12 +70,18 @@ def hunt_product_price(product_name):
 
     def check_and_update(price, url, store_name):
         nonlocal best_price, best_url, best_store
-        if 'amazon' in store_name.lower() or 'أمازون' in store_name or 'amazon.sa' in url.lower():
+        if 'amazon' in store_name.lower() or 'أمازون' in store_name or 'amazon.sa' in str(url).lower():
             return
         if price > 3.0 and (best_price == 0.0 or price < best_price):
             best_price = price
-            best_url = url
+            if url and str(url).startswith('http'):
+                best_url = url
+            else:
+                q_enc = urllib.parse.quote(product_name)
+                best_url = "https://google.com" + q_enc + "&tbm=shop"
+
             best_store = store_name
+    
 
     # 1. البحث الرسمي في بطاقات جوجل للتسوق (Google Shopping SA)
     try:
