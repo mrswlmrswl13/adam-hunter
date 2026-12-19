@@ -156,6 +156,14 @@ def hunt_product_price(product_name):
     raw_offers = []
     g_search_base = "https://" + "www.google." + "com/search?tbm=shop&hl=ar&gl=sa&q="
 
+    def clean_num(s):
+        if not s:
+            return ""
+        s = str(s)
+        for ar, en in zip('٠١٢٣٤٥٦٧٨٩٫,', '0123456789..'):
+            s = s.replace(ar, en)
+        return s
+
     def add_offer(price, url, store_raw):
         store_clean = normalize_store_name(store_raw, url)
         if not store_clean or price < 2.0:
@@ -163,44 +171,41 @@ def hunt_product_price(product_name):
         final_url = url if str(url).startswith('http') else g_search_base + urllib.parse.quote(product_name)
         raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
 
-    # 1. البحث في جوجل للتسوق
+    # 1. البحث في جوجل للتسوق (نثق بترتيب جوجل مباشرة بدون فلاتر معقدة)
     try:
         shop_endpoint = "https://" + "google." + "serper.dev" + "/shopping"
-
         payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
         r_shop = requests.post(shop_endpoint, headers=headers, json=payload1, timeout=12)
         if r_shop.status_code == 200:
-            for item in r_shop.json().get('shopping', []):
+            data = r_shop.json()
+            for item in data.get('shopping', []):
                 title = item.get('title', '')
                 source = item.get('source', '')
                 fallback_url = g_search_base + urllib.parse.quote(title)
                 link = item.get('link') or item.get('product_link') or fallback_url
-                price_str = normalize_arabic(str(item.get('price', '')))
-
-                if smart_match(product_name, title, relaxed=True):
-                    m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
-                    if m:
-                        add_offer(float(m.group(1)), link, source)
+                price_str = clean_num(item.get('price', ''))
+                m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
+                if m:
+                    add_offer(float(m.group(1)), link, source + " " + title)
     except Exception as e:
         print("Shopping Error:", e)
 
     # 2. البحث في جوجل العادي + مجلات العروض الورقية للرفوف
     try:
         search_endpoint = "https://" + "google." + "serper.dev" + "/search"
-
         query_magazines = f'{product_name} (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
         payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 30}
         r_arch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
         if r_arch.status_code == 200:
-            for res in r_arch.json().get('organic', []):
+            data2 = r_arch.json()
+            for res in data2.get('organic', []):
                 link = res.get('link', '')
                 if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com']):
                     continue
-                full_text = res.get('title', '') + " " + res.get('snippet', '')
-                if smart_match(product_name, full_text, relaxed=True):
-                    prices = extract_valid_prices(full_text, product_name)
-                    for p in prices:
-                        add_offer(p, link, full_text + " " + link)
+                full_text = clean_num(res.get('title', '') + " " + res.get('snippet', ''))
+                prices = extract_valid_prices(full_text, product_name)
+                for p in prices:
+                    add_offer(p, link, full_text + " " + link)
     except Exception as e:
         print("Organic/Magazine Error:", e)
 
@@ -215,6 +220,7 @@ def hunt_product_price(product_name):
     if top_offers:
         return top_offers[0]['price'], top_offers[0]['url'], top_offers[0]['store'], json.dumps(top_offers, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]"
+
 
 
 @app.route('/')
