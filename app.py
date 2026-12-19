@@ -124,29 +124,19 @@ def normalize_store_name(store_text, url_text):
         (['lulu', 'لولو'], 'لولو ماركت'),
         (['danube', 'الدانوب'], 'الدانوب'),
         (['tamimi', 'التميمي'], 'أسواق التميمي'),
-        (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن')
+        (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن'),
+        (['trendyol', 'ترينديول'], 'ترينديول'),
+        (['jahez', 'جاهز'], 'جاهز')
     ]
     for keywords, clean_name in approved_stores:
         if any(k in combined for k in keywords):
             return clean_name
     return None
 
-def extract_valid_prices(text, query_name):
-    clean_text = normalize_arabic(text)
-    weight_nums = set(re.findall(r'\d+', normalize_arabic(query_name)))
-    price_matches = re.findall(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|رس|sar)', clean_text, re.IGNORECASE)
-    if not price_matches:
-        price_matches = re.findall(r'(?:ريال|ر\.س|رس|sar)\s*(\d+(?:\.\d{1,2})?)', clean_text, re.IGNORECASE)
-
-    valid_prices = []
-    for p_str in price_matches:
-        try:
-            val = float(p_str)
-            if val >= 2.0 and not (str(int(val)) in weight_nums and val >= 100):
-                valid_prices.append(val)
-        except ValueError:
-            continue
-    return valid_prices
+def is_expired_offer(text):
+    t = str(text).lower()
+    expired_words = ['منتهي', 'انتهى', 'انتهت', 'expired', 'out of stock', 'نفدت', 'غير متوفر', 'سابقاً']
+    return any(w in t for w in expired_words)
 
 def hunt_product_price(product_name):
     headers = {
@@ -165,21 +155,22 @@ def hunt_product_price(product_name):
             s = s.replace(ar, en)
         return s
 
-    def add_offer(price, url, store_raw):
+    def add_offer(price, url, store_raw, check_text=""):
+        if is_expired_offer(check_text):
+            return
         store_clean = normalize_store_name(store_raw, url)
         if not store_clean or price < 2.0:
             return
         final_url = url if str(url).startswith('http') else g_search_base + urllib.parse.quote(product_name)
         raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
 
-    # 1. البحث في جوجل للتسوق (نثق بترتيب جوجل مباشرة بدون فلاتر معقدة)
+    # 1. البحث في جوجل للتسوق (Google Shopping SA - 50 نتيجة)
     try:
         shop_endpoint = "https://" + "google." + "serper.dev" + "/shopping"
-        payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
+        payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
         r_shop = requests.post(shop_endpoint, headers=headers, json=payload1, timeout=12)
         if r_shop.status_code == 200:
-            data = r_shop.json()
-            for item in data.get('shopping', []):
+            for item in r_shop.json().get('shopping', []):
                 title = item.get('title', '')
                 source = item.get('source', '')
                 fallback_url = g_search_base + urllib.parse.quote(title)
@@ -187,26 +178,29 @@ def hunt_product_price(product_name):
                 price_str = clean_num(item.get('price', ''))
                 m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
                 if m:
-                    add_offer(float(m.group(1)), link, source + " " + title)
+                    add_offer(float(m.group(1)), link, source, title)
     except Exception as e:
         print("Shopping Error:", e)
 
-    # 2. البحث في جوجل العادي + مجلات العروض الورقية للرفوف
+    # 2. البحث الدقيق في المتاجر ومجلات العروض (مع اشتراط تطابق اسم المنتج واستبعاد المنتهي)
     try:
         search_endpoint = "https://" + "google." + "serper.dev" + "/search"
-        query_magazines = f'{product_name} (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
-        payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 30}
+        query_magazines = f'"{product_name}" (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
+        payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 40, "tbs": "qdr:w"}
         r_arch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
         if r_arch.status_code == 200:
-            data2 = r_arch.json()
-            for res in data2.get('organic', []):
+            # استخراج الكلمة الأساسية الأولى من المنتج (مثل: تونة أو حليب)
+            core_word = normalize_arabic(product_name).split()[0]
+            for res in r_arch.json().get('organic', []):
                 link = res.get('link', '')
                 if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com']):
                     continue
                 full_text = clean_num(res.get('title', '') + " " + res.get('snippet', ''))
-                prices = extract_valid_prices(full_text, product_name)
-                for p in prices:
-                    add_offer(p, link, full_text + " " + link)
+                # التأكد أن النص يحتوي على نفس المنتج وليس عرضاً منتهياً
+                if core_word in normalize_arabic(full_text) and not is_expired_offer(full_text):
+                    prices = extract_valid_prices(full_text, product_name)
+                    for p in prices:
+                        add_offer(p, link, full_text + " " + link, full_text)
     except Exception as e:
         print("Organic/Magazine Error:", e)
 
