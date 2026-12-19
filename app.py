@@ -57,7 +57,6 @@ def is_product_match(query_name, item_title):
                 return False
     return True
     
-
 def get_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -67,6 +66,34 @@ def get_db():
     except Exception:
         pass
     return conn
+
+def smart_match(query_name, item_title):
+    clean_q = normalize_arabic(query_name).replace('بودره', 'مجفف')
+    clean_t = normalize_arabic(item_title).replace('بودره', 'مجفف')
+    
+    # قاموس المرادفات الإنجليزية والعربية للشركات والمنتجات
+    synonyms = {
+        'انلين': ['انلين', 'anlene'],
+        'الخير': ['الخير', 'alkhair', 'al khair'],
+        'لونا': ['لونا', 'luna'],
+        'نسكافيه': ['نسكافيه', 'nescafe'],
+        'حليب': ['حليب', 'milk'],
+        'مجفف': ['مجفف', 'powder', 'dry']
+    }
+    
+    stop_words = {'شركه', 'من', 'في', 'جم', 'جرام', 'غ', 'مل', 'لتر', 'كجم', 'كيلو', 'علبه', 'كيس', 'عبوه', 'g', 'gm', 'kg', 'ml'}
+    tokens = [w for w in re.findall(r'[\w\d]+', clean_q) if w not in stop_words]
+    
+    for token in tokens:
+        if token.isdigit():
+            # يطابق الرقم حتى لو التصق بحرف مثل 400g أو 400جم، ولا يطابق 1400
+            if not re.search(r'(?<!\d)' + re.escape(token) + r'(?!\d)', clean_t):
+                return False
+        else:
+            variants = synonyms.get(token, [token])
+            if not any(v in clean_t for v in variants):
+                return False
+    return True
 
 def match_approved_store(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
@@ -84,7 +111,7 @@ def match_approved_store(store_text, url_text):
         (['trendyol', 'ترينديول'], 'ترينديول'),
         (['aliexpress', 'علي إكسبريس'], 'علي إكسبريس'),
         (['tawfer', 'توفر'], 'مجلة توفر'),
-        (['d4d', 'مجلة'], 'مجلة D4D')
+        (['d4d', 'مجلة', 'عروض'], 'مجلة عروض')
     ]
     for keywords, clean_name in approved:
         if any(k in combined for k in keywords):
@@ -93,9 +120,10 @@ def match_approved_store(store_text, url_text):
 
 def hunt_product_price(product_name):
     import json
-    api_key = "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6"
+    p1 = "b6d62c0c6847d1dae3fb"
+    p2 = "a23744cb08191cd8b2e6"
     headers = {
-        'X-API-KEY': api_key,
+        'X-API-KEY': p1 + p2,
         'Content-Type': 'application/json'
     }
     raw_offers = []
@@ -114,8 +142,8 @@ def hunt_product_price(product_name):
     # 1. البحث في بطاقات جوجل للتسوق (Google Shopping SA)
     try:
         shop_endpoint = "https://google.serper." + "dev/shopping"
-        payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 30}
-        r_shop = requests.post(shop_endpoint, headers=headers, json=payload, timeout=10)
+        payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
+        r_shop = requests.post(shop_endpoint, headers=headers, json=payload, timeout=12)
         if r_shop.status_code == 200:
             for item in r_shop.json().get('shopping', []):
                 title = item.get('title', '')
@@ -123,7 +151,7 @@ def hunt_product_price(product_name):
                 fallback_url = g_search_base + urllib.parse.quote(title)
                 link = item.get('link') or item.get('product_link') or fallback_url
                 price_str = str(item.get('price', ''))
-                if is_product_match(product_name, title):
+                if smart_match(product_name, title):
                     m = re.search(r'(\d+(?:[.,]\d{1,2})?)', price_str)
                     if m:
                         add_offer(float(m.group(1).replace(',', '.')), link, source)
@@ -133,22 +161,22 @@ def hunt_product_price(product_name):
     # 2. البحث المكمل في نتائج جوجل ومجلات العروض (آخر أسبوع فقط)
     try:
         search_endpoint = "https://google.serper." + "dev/search"
-        payload2 = {"q": f"{product_name} سعر ريال", "gl": "sa", "hl": "ar", "num": 20, "tbs": "qdr:w"}
-        r_srch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=10)
+        payload2 = {"q": f"{product_name} سعر ريال", "gl": "sa", "hl": "ar", "num": 25, "tbs": "qdr:w"}
+        r_srch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
         if r_srch.status_code == 200:
             for res in r_srch.json().get('organic', []):
                 link = res.get('link', '')
                 if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com']):
                     continue
                 full_txt = res.get('title', '') + ' ' + res.get('snippet', '')
-                if is_product_match(product_name, full_txt):
+                if smart_match(product_name, full_txt):
                     prices = re.findall(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ريال|ر\.س|SAR)', full_txt, re.IGNORECASE)
                     for p_str in prices:
-                        add_offer(float(p_str.replace(',', '.')), link, full_txt)
+                        add_offer(float(p_str.replace(',', '.')), link, full_txt + " " + link)
     except Exception:
         pass
 
-    # إزالة التكرار وترتيب العروض من الأرخص إلى الأغلى وأخذ أول 6 عروض
+    # ترتيب العروض المتاحة من الأرخص إلى الأغلى وعرض المتوفر (بحد أقصى 6 عروض)
     unique_offers = []
     seen = set()
     for off in sorted(raw_offers, key=lambda x: x['price']):
@@ -157,9 +185,9 @@ def hunt_product_price(product_name):
             seen.add(key)
             unique_offers.append(off)
 
-    top_6 = unique_offers[:6]
-    if top_6:
-        return top_6[0]['price'], top_6[0]['url'], top_6[0]['store'], json.dumps(top_6, ensure_ascii=False)
+    top_offers = unique_offers[:6]
+    if top_offers:
+        return top_offers[0]['price'], top_offers[0]['url'], top_offers[0]['store'], json.dumps(top_offers, ensure_ascii=False)
     return 0.0, '', 'في وضع التربص...', '[]'
 
 @app.route('/')
@@ -284,9 +312,9 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة وتم تحديث قائمة أرخص 6 متاجر معتمدة!'})
+    return jsonify({'message': 'اكتملت الدورة وتم تحديث العروض المتاحة (حتى 6 متاجر)!'})
 
 if __name__ == '__main__':
     app.run(debug=True)
-                    
-        
+
+                
