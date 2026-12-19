@@ -154,7 +154,7 @@ def hunt_product_price(product_name):
     }
 
     raw_offers = []
-    g_search_base = "https://" + "https://google.com"
+    g_search_base = "https://" + "www.google." + "com/search?tbm=shop&hl=ar&gl=sa&q="
 
     def add_offer(price, url, store_raw):
         store_clean = normalize_store_name(store_raw, url)
@@ -165,7 +165,8 @@ def hunt_product_price(product_name):
 
     # 1. البحث في جوجل للتسوق
     try:
-        shop_endpoint = "https://" + "google.serper.dev/shopping"
+        shop_endpoint = "https://" + "google." + "serper.dev" + "/shopping"
+
         payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
         r_shop = requests.post(shop_endpoint, headers=headers, json=payload1, timeout=12)
         if r_shop.status_code == 200:
@@ -185,7 +186,8 @@ def hunt_product_price(product_name):
 
     # 2. البحث في جوجل العادي + مجلات العروض الورقية للرفوف
     try:
-        search_endpoint = "https://" + "google.serper.dev/search"
+        search_endpoint = "https://" + "google." + "serper.dev" + "/search"
+
         query_magazines = f'{product_name} (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
         payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 30}
         r_arch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
