@@ -65,9 +65,9 @@ def normalize_arabic(text):
     arabic_nums = str.maketrans('٠١٢٣٤٥٦٧٨٩٫,', '0123456789..')
     text = text.translate(arabic_nums)
     text = re.sub(r'[أإآ]', 'ا', text)
-    text = re.sub(r'ة', 'ه', text)
-    text = re.sub(r'ى', 'ي', text)
+    text = text.replace('ة', 'ه').replace('ى', 'ي')
     return text
+
 
 def smart_match(query_name, item_title, relaxed=False):
     clean_q = normalize_arabic(query_name).replace('بودره', '').replace('مجفف', '')
@@ -154,7 +154,7 @@ def hunt_product_price(product_name):
     }
 
     raw_offers = []
-    g_search_base = "https://google.com"
+    g_search_base = "https://" + "https://google.com"
 
     def add_offer(price, url, store_raw):
         store_clean = normalize_store_name(store_raw, url)
@@ -163,9 +163,9 @@ def hunt_product_price(product_name):
         final_url = url if str(url).startswith('http') else g_search_base + urllib.parse.quote(product_name)
         raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
 
-    # 1. البحث في جوجل للتسوق (Google Shopping SA)
+    # 1. البحث في جوجل للتسوق
     try:
-        shop_endpoint = "https://serper.dev"
+        shop_endpoint = "https://" + "google.serper.dev/shopping"
         payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
         r_shop = requests.post(shop_endpoint, headers=headers, json=payload1, timeout=12)
         if r_shop.status_code == 200:
@@ -185,7 +185,7 @@ def hunt_product_price(product_name):
 
     # 2. البحث في جوجل العادي + مجلات العروض الورقية للرفوف
     try:
-        search_endpoint = "https://serper.dev"
+        search_endpoint = "https://" + "google.serper.dev/search"
         query_magazines = f'{product_name} (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
         payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 30}
         r_arch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
@@ -213,6 +213,7 @@ def hunt_product_price(product_name):
     if top_offers:
         return top_offers[0]['price'], top_offers[0]['url'], top_offers[0]['store'], json.dumps(top_offers, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]"
+
 
 @app.route('/')
 def index():
