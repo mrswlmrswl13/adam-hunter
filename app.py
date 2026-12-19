@@ -138,6 +138,11 @@ def is_expired_offer(text):
     expired_words = ['منتهي', 'انتهى', 'انتهت', 'expired', 'out of stock', 'نفدت', 'غير متوفر', 'سابقاً']
     return any(w in t for w in expired_words)
 
+def is_wrong_category(text):
+    t = str(text).lower()
+    bad_words = ['الجسم', 'البشره', 'البشرة', 'الوجه', 'لوشن', 'كريم', 'شامبو', 'body', 'lotion', 'skin', 'cream', 'hair', 'منتهي', 'انتهى', 'expired', 'غير متوفر']
+    return any(w in t for w in bad_words)
+
 def hunt_product_price(product_name):
     headers = {
         'X-API-KEY': SERPER_API_KEY,
@@ -145,7 +150,7 @@ def hunt_product_price(product_name):
     }
 
     raw_offers = []
-    g_search_base = "https://" + "www.google." + "com/search?tbm=shop&hl=ar&gl=sa&q="
+    g_search_base = "https://" + "www.google." + "com/search?hl=ar&gl=sa&q="
 
     def clean_num(s):
         if not s:
@@ -155,54 +160,63 @@ def hunt_product_price(product_name):
             s = s.replace(ar, en)
         return s
 
-    def add_offer(price, url, store_raw, check_text=""):
-        if is_expired_offer(check_text):
+    def add_offer(price, url, store_raw, title_text=""):
+        if is_wrong_category(title_text):
             return
         store_clean = normalize_store_name(store_raw, url)
         if not store_clean or price < 2.0:
             return
-        final_url = url if str(url).startswith('http') else g_search_base + urllib.parse.quote(product_name)
+        # إنشاء رابط بحث مباشر باسم المنتج داخل المتجر أو جوجل لتجنب الروابط المعطوبة
+        final_url = url if (str(url).startswith('http') and 'https://google.com' not in str(url)) else g_search_base + urllib.parse.quote(f"{product_name} {store_clean}")
         raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
 
-    # 1. البحث في جوجل للتسوق (Google Shopping SA - 50 نتيجة)
+    # 1. البحث في صفحة جوجل الرئيسية (تُرجع بطاقات المنتجات المعروضة + نتائج المتاجر ومجلات العروض)
+    try:
+        search_endpoint = "https://" + "google." + "serper.dev" + "/search"
+        payload_main = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
+        r_main = requests.post(search_endpoint, headers=headers, json=payload_main, timeout=12)
+        if r_main.status_code == 200:
+            data_main = r_main.json()
+            # التقاط بطاقات التسوق المدمجة في صفحة جوجل الرئيسية (مثل نون 19.95 وأمازون 28.26)
+            for item in data_main.get('shopping', []):
+                title = item.get('title', '')
+                source = item.get('source', '')
+                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                price_str = clean_num(item.get('price', ''))
+                m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
+                if m:
+                    add_offer(float(m.group(1)), link, source, title)
+
+            # التقاط الأسعار من نتائج البحث ومجلات العروض
+            core_word = normalize_arabic(product_name).split()[0]
+            for res in data_main.get('organic', []):
+                link = res.get('link', '')
+                if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com']):
+                    continue
+                full_text = clean_num(res.get('title', '') + " " + res.get('snippet', ''))
+                if core_word in normalize_arabic(full_text) and not is_wrong_category(full_text):
+                    prices = extract_valid_prices(full_text, product_name)
+                    for p in prices:
+                        add_offer(p, link, full_text + " " + link, full_text)
+    except Exception as e:
+        print("Main Search Error:", e)
+
+    # 2. البحث في تبويب جوجل للتسوق المنفصل (Google Shopping SA)
     try:
         shop_endpoint = "https://" + "google." + "serper.dev" + "/shopping"
-        payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
-        r_shop = requests.post(shop_endpoint, headers=headers, json=payload1, timeout=12)
+        payload_shop = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
+        r_shop = requests.post(shop_endpoint, headers=headers, json=payload_shop, timeout=12)
         if r_shop.status_code == 200:
             for item in r_shop.json().get('shopping', []):
                 title = item.get('title', '')
                 source = item.get('source', '')
-                fallback_url = g_search_base + urllib.parse.quote(title)
-                link = item.get('link') or item.get('product_link') or fallback_url
+                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
                 price_str = clean_num(item.get('price', ''))
                 m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
                 if m:
                     add_offer(float(m.group(1)), link, source, title)
     except Exception as e:
-        print("Shopping Error:", e)
-
-    # 2. البحث الدقيق في المتاجر ومجلات العروض (مع اشتراط تطابق اسم المنتج واستبعاد المنتهي)
-    try:
-        search_endpoint = "https://" + "google." + "serper.dev" + "/search"
-        query_magazines = f'"{product_name}" (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
-        payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 40, "tbs": "qdr:w"}
-        r_arch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
-        if r_arch.status_code == 200:
-            # استخراج الكلمة الأساسية الأولى من المنتج (مثل: تونة أو حليب)
-            core_word = normalize_arabic(product_name).split()[0]
-            for res in r_arch.json().get('organic', []):
-                link = res.get('link', '')
-                if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com']):
-                    continue
-                full_text = clean_num(res.get('title', '') + " " + res.get('snippet', ''))
-                # التأكد أن النص يحتوي على نفس المنتج وليس عرضاً منتهياً
-                if core_word in normalize_arabic(full_text) and not is_expired_offer(full_text):
-                    prices = extract_valid_prices(full_text, product_name)
-                    for p in prices:
-                        add_offer(p, link, full_text + " " + link, full_text)
-    except Exception as e:
-        print("Organic/Magazine Error:", e)
+        print("Shopping Tab Error:", e)
 
     unique_offers = []
     seen_stores = set()
