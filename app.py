@@ -56,6 +56,8 @@ def is_product_match(query_name, item_title):
             if token not in clean_t:
                 return False
     return True
+
+
 def get_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -67,29 +69,24 @@ def get_db():
     return conn
 
 def smart_match(query_name, item_title):
-    clean_q = normalize_arabic(query_name).replace('بودره', 'مجفف')
-    clean_t = normalize_arabic(item_title).replace('بودره', 'مجفف')
+    clean_q = normalize_arabic(query_name)
+    clean_t = normalize_arabic(item_title)
     
-    synonyms = {
-        'انلين': ['انلين', 'anlene'],
-        'الخير': ['الخير', 'alkhair', 'al khair'],
-        'لونا': ['لونا', 'luna'],
-        'نسكافيه': ['نسكافيه', 'nescafe'],
-        'حليب': ['حليب', 'milk'],
-        'مجفف': ['مجفف', 'powder', 'dry']
-    }
-    
-    stop_words = {'شركه', 'من', 'في', 'جم', 'جرام', 'غ', 'مل', 'لتر', 'كجم', 'كيلو', 'علبه', 'كيس', 'عبوه', 'g', 'gm', 'kg', 'ml'}
-    tokens = [w for w in re.findall(r'[\w\d]+', clean_q) if w not in stop_words]
-    
-    for token in tokens:
-        if token.isdigit():
-            if not re.search(r'(?<!\d)' + re.escape(token) + r'(?!\d)', clean_t):
-                return False
-        else:
-            variants = synonyms.get(token, [token])
-            if not any(v in clean_t for v in variants):
-                return False
+    # استخراج الأرقام (الأحجام مثل 400 أو 900 أو 190) كشرط أساسي صارم
+    numbers = re.findall(r'\d+', clean_q)
+    for num in numbers:
+        if not re.search(r'(?<!\d)' + re.escape(num) + r'(?!\d)', clean_t):
+            return False
+            
+    # التحقق من تطابق الكلمة الرئيسية الأولى فقط (مثل: حليب، نسكافيه، زيت) لضمان عدم ضياع العروض مختصرة العنوان
+    stop_words = {'شركه', 'من', 'في', 'جم', 'جرام', 'غ', 'مل', 'لتر', 'كجم', 'كيلو', 'علبه', 'كيس', 'عبوه'}
+    words = [w for w in re.findall(r'[^\W\d_]+', clean_q) if w not in stop_words]
+    if words:
+        main_word = words[0]
+        synonyms = {'حليب': ['حليب', 'milk'], 'نسكافيه': ['نسكافيه', 'nescafe']}
+        variants = synonyms.get(main_word, [main_word])
+        if not any(v in clean_t for v in variants):
+            return False
     return True
 
 def normalize_store_name(store_text, url_text):
@@ -172,7 +169,7 @@ def hunt_product_price(product_name):
     except Exception:
         pass
 
-    # منع هيمنة أي متجر: أخذ أرخص عرض واحد فقط لكل متجر، وترتيب 6 متاجر مختلفة من الأرخص للأغلى
+    # منع هيمنة أي متجر: أرخص عرض واحد لكل متجر، وترتيب حتى 6 متاجر من الأرخص للأغلى
     unique_offers = []
     seen_stores = set()
     for off in sorted(raw_offers, key=lambda x: x['price']):
@@ -307,9 +304,8 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة وتم ترتيب المتاجر بدون هيمنة!'})
+    return jsonify({'message': 'اكتملت الدورة وتم تحديث قائمة المتاجر بدون هيمنة!'})
 
 if __name__ == '__main__':
     app.run(debug=True)
-    
-    
+
