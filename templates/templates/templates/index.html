@@ -26,8 +26,11 @@
         .badge { background: #64748b; color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 12px; }
         .badge.gold { background: #16a34a; }
         .card-meta { font-size: 13px; color: #475569; margin-bottom: 10px; }
+        .offers-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; margin-bottom: 10px; }
+        .offer-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+        .offer-row:last-child { border-bottom: none; }
+        .offer-link { background: #2563eb; color: #fff; text-decoration: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
         .card-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-        .link-btn { background: #2563eb; color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: bold; }
         .stock-btn { background: #334155; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; }
         .stock-btn.hs { background: #eab308; color: #000; font-weight: bold; }
         .stock-btn.ninja { background: #0d9488; }
@@ -43,8 +46,8 @@
         </div>
 
         <div id="hunter-sec" class="section active">
-            <input type="text" id="prod-name" placeholder="اسم المنتج (مثلاً: حليب انلين 900)">
-            <input type="number" id="prod-target" placeholder="السعر الذهبي المستهدف (مثلاً: 50)">
+            <input type="text" id="prod-name" placeholder="اسم المنتج (مثلاً: حليب الخير 400)">
+            <input type="number" id="prod-target" placeholder="السعر الذهبي المستهدف (مثلاً: 25)">
             <button class="btn btn-gold" onclick="addTarget()">إضافة هدف للصياد</button>
             <button class="btn btn-green" id="radar-btn" onclick="runRadar()">تشغيل رادار الفحص الآن</button>
             <div id="targets-list"></div>
@@ -86,15 +89,28 @@
                 const ninjaUrl = 'https://' + 'ananinja.' + 'com/sa/ar/search?q=' + q;
                 const noonUrl = 'https://' + 'www.noon.' + 'com/saudi-ar/search/?q=' + q;
 
+                let offersHtml = '';
+                if (t.offers && t.offers.length > 0) {
+                    offersHtml = '<div class="offers-box">';
+                    t.offers.forEach((off, idx) => {
+                        offersHtml += `
+                            <div class="offer-row">
+                                <span><b>${idx + 1}. ${off.store}</b> — ${off.price} ريال</span>
+                                <a href="${off.url}" target="_blank" class="offer-link">فتح</a>
+                            </div>`;
+                    });
+                    offersHtml += '</div>';
+                }
+
                 list.innerHTML += `
                     <div class="card">
                         <div class="card-header">
                             <span class="card-title">${t.name}</span>
                             <span class="badge ${isHit ? 'gold' : ''}">${t.store}</span>
                         </div>
-                        <div class="card-meta">المستهدف: ${t.target} ريال وأقل | المرصود: ${currentText}</div>
+                        <div class="card-meta">المستهدف: ${t.target} ريال وأقل | الأرخص: ${currentText}</div>
+                        ${offersHtml}
                         <div class="card-actions">
-                            ${t.url ? `<a href="${t.url}" target="_blank" class="link-btn">فتح العرض</a>` : ''}
                             <a href="${hsUrl}" target="_blank" class="stock-btn hs">هنقرستيشن</a>
                             <a href="${ninjaUrl}" target="_blank" class="stock-btn ninja">نينجا</a>
                             <a href="${noonUrl}" target="_blank" class="stock-btn noon">نون</a>
@@ -125,7 +141,7 @@
 
         async function runRadar() {
             const btn = document.getElementById('radar-btn');
-            btn.innerText = 'جاري فحص المتاجر والمجلات...';
+            btn.innerText = 'جاري ترتيب أرخص 6 متاجر...';
             btn.disabled = true;
             try {
                 const res = await fetch('/run_radar');
@@ -200,5 +216,6 @@
         loadTargets();
         loadCategories();
     </script>
+    <div style="text-align:center; font-size:12px; color:#94a3b8; margin-top:15px;">الإصدار: V3.0 - قائمة أرخص 6 متاجر معتمدة</div>
 </body>
 </html>
