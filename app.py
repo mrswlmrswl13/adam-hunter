@@ -56,7 +56,6 @@ def is_product_match(query_name, item_title):
             if token not in clean_t:
                 return False
     return True
-    
 def get_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -71,7 +70,6 @@ def smart_match(query_name, item_title):
     clean_q = normalize_arabic(query_name).replace('بودره', 'مجفف')
     clean_t = normalize_arabic(item_title).replace('بودره', 'مجفف')
     
-    # قاموس المرادفات الإنجليزية والعربية للشركات والمنتجات
     synonyms = {
         'انلين': ['انلين', 'anlene'],
         'الخير': ['الخير', 'alkhair', 'al khair'],
@@ -86,7 +84,6 @@ def smart_match(query_name, item_title):
     
     for token in tokens:
         if token.isdigit():
-            # يطابق الرقم حتى لو التصق بحرف مثل 400g أو 400جم، ولا يطابق 1400
             if not re.search(r'(?<!\d)' + re.escape(token) + r'(?!\d)', clean_t):
                 return False
         else:
@@ -95,11 +92,10 @@ def smart_match(query_name, item_title):
                 return False
     return True
 
-def match_approved_store(store_text, url_text):
+def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
-    if 'amazon' in combined or 'أمازون' in combined:
-        return None
-    approved = [
+    stores_map = [
+        (['amazon', 'أمازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
         (['ninja', 'ananinja', 'نينجا'], 'نينجا'),
         (['panda', 'بنده'], 'بنده'),
@@ -113,10 +109,10 @@ def match_approved_store(store_text, url_text):
         (['tawfer', 'توفر'], 'مجلة توفر'),
         (['d4d', 'مجلة', 'عروض'], 'مجلة عروض')
     ]
-    for keywords, clean_name in approved:
+    for keywords, clean_name in stores_map:
         if any(k in combined for k in keywords):
             return clean_name
-    return None
+    return str(store_text).strip() if store_text else 'متجر سعودي'
 
 def hunt_product_price(product_name):
     import json
@@ -130,9 +126,9 @@ def hunt_product_price(product_name):
     g_search_base = "https://www.google." + "com/search?tbm=shop&hl=ar&gl=SA&q="
 
     def add_offer(price, url, store_raw):
-        store_clean = match_approved_store(store_raw, url)
-        if not store_clean or price <= 3.0:
+        if price <= 3.0:
             return
+        store_clean = normalize_store_name(store_raw, url)
         if url and str(url).startswith('http'):
             final_url = url
         else:
@@ -176,13 +172,12 @@ def hunt_product_price(product_name):
     except Exception:
         pass
 
-    # ترتيب العروض المتاحة من الأرخص إلى الأغلى وعرض المتوفر (بحد أقصى 6 عروض)
+    # منع هيمنة أي متجر: أخذ أرخص عرض واحد فقط لكل متجر، وترتيب 6 متاجر مختلفة من الأرخص للأغلى
     unique_offers = []
-    seen = set()
+    seen_stores = set()
     for off in sorted(raw_offers, key=lambda x: x['price']):
-        key = (off['store'], round(off['price'], 2))
-        if key not in seen:
-            seen.add(key)
+        if off['store'] not in seen_stores:
+            seen_stores.add(off['store'])
             unique_offers.append(off)
 
     top_offers = unique_offers[:6]
@@ -312,9 +307,9 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة وتم تحديث العروض المتاحة (حتى 6 متاجر)!'})
+    return jsonify({'message': 'اكتملت الدورة وتم ترتيب المتاجر بدون هيمنة!'})
 
 if __name__ == '__main__':
     app.run(debug=True)
-
-                
+    
+    
