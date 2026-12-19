@@ -69,29 +69,37 @@ def get_db():
     return conn
 
 def smart_match(query_name, item_title):
-    clean_q = normalize_arabic(query_name)
-    clean_t = normalize_arabic(item_title)
+    clean_q = normalize_arabic(query_name).replace('بودره', 'مجفف')
+    clean_t = normalize_arabic(item_title).replace('بودره', 'مجفف')
     
-    # استخراج الأرقام (الأحجام مثل 400 أو 900 أو 190) كشرط أساسي صارم
-    numbers = re.findall(r'\d+', clean_q)
-    for num in numbers:
-        if not re.search(r'(?<!\d)' + re.escape(num) + r'(?!\d)', clean_t):
-            return False
-            
-    # التحقق من تطابق الكلمة الرئيسية الأولى فقط (مثل: حليب، نسكافيه، زيت) لضمان عدم ضياع العروض مختصرة العنوان
-    stop_words = {'شركه', 'من', 'في', 'جم', 'جرام', 'غ', 'مل', 'لتر', 'كجم', 'كيلو', 'علبه', 'كيس', 'عبوه'}
-    words = [w for w in re.findall(r'[^\W\d_]+', clean_q) if w not in stop_words]
-    if words:
-        main_word = words[0]
-        synonyms = {'حليب': ['حليب', 'milk'], 'نسكافيه': ['نسكافيه', 'nescafe']}
-        variants = synonyms.get(main_word, [main_word])
-        if not any(v in clean_t for v in variants):
-            return False
+    synonyms = {
+        'انلين': ['انلين', 'anlene'],
+        'الخير': ['الخير', 'alkhair', 'al khair'],
+        'لونا': ['لونا', 'luna'],
+        'نسكافيه': ['نسكافيه', 'nescafe'],
+        'المراعي': ['المراعي', 'almarai'],
+        'ندى': ['ندى', 'nada'],
+        'السعوديه': ['السعوديه', 'saudia'],
+        'حليب': ['حليب', 'milk'],
+        'مجفف': ['مجفف', 'powder', 'dry']
+    }
+    
+    stop_words = {'شركه', 'من', 'في', 'جم', 'جرام', 'غ', 'مل', 'لتر', 'كجم', 'كيلو', 'علبه', 'كيس', 'عبوه', 'g', 'gm', 'kg', 'ml'}
+    tokens = [w for w in re.findall(r'[\w\d]+', clean_q) if w not in stop_words]
+    
+    for token in tokens:
+        if token.isdigit():
+            if not re.search(r'(?<!\d)' + re.escape(token) + r'(?!\d)', clean_t):
+                return False
+        else:
+            variants = synonyms.get(token, [token])
+            if not any(v in clean_t for v in variants):
+                return False
     return True
 
 def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
-    stores_map = [
+    approved_stores = [
         (['amazon', 'أمازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
         (['ninja', 'ananinja', 'نينجا'], 'نينجا'),
@@ -104,12 +112,12 @@ def normalize_store_name(store_text, url_text):
         (['trendyol', 'ترينديول'], 'ترينديول'),
         (['aliexpress', 'علي إكسبريس'], 'علي إكسبريس'),
         (['tawfer', 'توفر'], 'مجلة توفر'),
-        (['d4d', 'مجلة', 'عروض'], 'مجلة عروض')
+        (['d4d', 'مجلة'], 'مجلة D4D')
     ]
-    for keywords, clean_name in stores_map:
+    for keywords, clean_name in approved_stores:
         if any(k in combined for k in keywords):
             return clean_name
-    return str(store_text).strip() if store_text else 'متجر سعودي'
+    return None
 
 def hunt_product_price(product_name):
     import json
@@ -123,9 +131,9 @@ def hunt_product_price(product_name):
     g_search_base = "https://www.google." + "com/search?tbm=shop&hl=ar&gl=SA&q="
 
     def add_offer(price, url, store_raw):
-        if price <= 3.0:
-            return
         store_clean = normalize_store_name(store_raw, url)
+        if not store_clean or price <= 3.0:
+            return
         if url and str(url).startswith('http'):
             final_url = url
         else:
@@ -304,8 +312,7 @@ def run_radar():
     if hits > 0:
         return jsonify({'message': 'صيد ذهبي! تم رصد (' + str(hits) + ') عرض أرخص من السابق!'})
 
-    return jsonify({'message': 'اكتملت الدورة وتم تحديث قائمة المتاجر بدون هيمنة!'})
+    return jsonify({'message': 'اكتملت الدورة وتم تحديث قائمة متاجرك المعتمدة فقط!'})
 
 if __name__ == '__main__':
     app.run(debug=True)
-
