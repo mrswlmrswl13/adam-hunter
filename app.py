@@ -163,6 +163,7 @@ def hunt_product_price(product_name):
         final_url = url if str(url).startswith('http') else g_search_base + urllib.parse.quote(product_name)
         raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
 
+    # 1. البحث في جوجل للتسوق (Google Shopping SA)
     try:
         shop_endpoint = "https://serper.dev"
         payload1 = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
@@ -182,10 +183,11 @@ def hunt_product_price(product_name):
     except Exception as e:
         print("Shopping Error:", e)
 
+    # 2. البحث في جوجل العادي + مجلات العروض الورقية للرفوف
     try:
         search_endpoint = "https://serper.dev"
-        query_magazines = f'"{product_name}" (سعر OR ريال OR ر.س OR عروض OR مجلة) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
-        payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 30, "tbs": "qdr:m"}
+        query_magazines = f'{product_name} (سعر OR ريال OR ر.س OR عروض) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي OR امازون OR نون OR نينجا OR هنقرستيشن)'
+        payload2 = {"q": query_magazines, "gl": "sa", "hl": "ar", "num": 30}
         r_arch = requests.post(search_endpoint, headers=headers, json=payload2, timeout=12)
         if r_arch.status_code == 200:
             for res in r_arch.json().get('organic', []):
@@ -211,6 +213,7 @@ def hunt_product_price(product_name):
     if top_offers:
         return top_offers[0]['price'], top_offers[0]['url'], top_offers[0]['store'], json.dumps(top_offers, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]"
+
 @app.route('/')
 def index():
     return render_template('index.html')
