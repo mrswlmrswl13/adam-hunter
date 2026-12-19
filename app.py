@@ -13,7 +13,8 @@ DB_PATH = os.path.join(base_dir, 'hunter_v2.db')
 
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
-SERPER_API_KEY = os.environ.get("SERPER_API_KEY", "868620c5847d1dae3fb" + "323744cb081f1cd8b2e6")
+SERPER_API_KEY = "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6"
+
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
