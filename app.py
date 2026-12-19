@@ -7,7 +7,13 @@ import requests
 from flask import Flask, render_template, request, jsonify
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
-app = Flask(__name__, template_folder=os.path.join(base_dir, 'templates'))
+tpl_dir = base_dir
+for path_opt in [os.path.join(base_dir, 'templates', 'templates'), os.path.join(base_dir, 'templates'), base_dir]:
+    if os.path.exists(os.path.join(path_opt, 'index.html')):
+        tpl_dir = path_opt
+        break
+app = Flask(__name__, template_folder=tpl_dir)
+
 DB_PATH = os.path.join(base_dir, 'hunter_v2.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
