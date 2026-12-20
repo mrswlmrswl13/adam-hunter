@@ -56,7 +56,6 @@ def format_store_name(store_text, url_text):
     if any(bad in combined for bad in ['carrefour', 'كارفور', 'danube', 'الدانوب', 'tamimi', 'التميمي']):
         return None
 
-    # تنسيق أسماء المتاجر المعروفة، وقبول أي متجر آخر كما هو
     known_names = [
         (['amazon', 'أمازون', 'امازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
@@ -74,7 +73,6 @@ def format_store_name(store_text, url_text):
         if any(k in combined for k in keywords):
             return clean_name
 
-    # إرجاع اسم المتجر الأصلي القادم من جوجل لأي متجر آخر (مثل متاجر الإطارات وقطع الغيار)
     clean_raw = str(store_text).strip()
     return clean_raw if clean_raw else None
 
@@ -94,6 +92,8 @@ def hunt_product_price(product_name, ignored_list=None):
     magazines_list = []
     g_search_base = "https://" + "www.google." + "com/search?hl=ar&gl=sa&q="
     serpapi_url = "https://" + "serpapi.com" + "/search.json"
+    # تحديد الموقع الجغرافي الدقيق: حي الأجاويد، جدة، منطقة مكة المكرمة
+    exact_location = "Al Ajaweed, Jeddah, Makkah Province, Saudi Arabia"
 
     def add_offer(title, price, url, store_raw, image_url=""):
         store_clean = format_store_name(store_raw, url)
@@ -112,12 +112,12 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. سحب المنتجات من محرك جوجل للتسوق (يشمل كافة المتاجر دون حصر)
+    # 1. سحب المنتجات من محرك جوجل للتسوق بناءً على موقع حي الأجاويد - جدة
     try:
         shop_params = {
             "engine": "google_shopping",
             "q": product_name,
-            "location": "Jeddah, Makkah Province, Saudi Arabia",
+            "location": exact_location,
             "google_domain": "google.com.sa",
             "gl": "sa",
             "hl": "ar",
@@ -146,7 +146,7 @@ def hunt_product_price(product_name, ignored_list=None):
         web_params = {
             "engine": "google",
             "q": product_name,
-            "location": "Jeddah, Makkah Province, Saudi Arabia",
+            "location": exact_location,
             "google_domain": "google.com.sa",
             "gl": "sa",
             "hl": "ar",
