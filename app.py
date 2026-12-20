@@ -9,7 +9,7 @@ from flask import Flask, render_template, request, jsonify
 base_dir = os.getcwd()
 tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
-DB_PATH = os.path.join(base_dir, 'hunter_v5.db')
+DB_PATH = os.path.join(base_dir, 'hunter_v6.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951b44ee6f5f26b0305d6f53a514af6ba156a4522233733f87d6d759435850")
@@ -21,7 +21,6 @@ def init_db():
     c.execute('''CREATE TABLE IF NOT EXISTS golden_hunter (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         product_name TEXT,
-        target_price REAL,
         current_price REAL,
         product_url TEXT,
         found_store TEXT,
@@ -53,15 +52,21 @@ def send_ntfy_alert(title, message, url=""):
 
 def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
-    # المتاجر الـ 8 المعتمدة (بعد استبعاد كارفور والدانوب)
+    # استبعاد كارفور والدانوب والتميمي نهائياً
+    if any(bad in combined for bad in ['carrefour', 'كارفور', 'danube', 'الدانوب', 'tamimi', 'التميمي']):
+        return None
+
+    # المتاجر الـ 10 المعتمدة
     approved_stores = [
         (['amazon', 'أمازون', 'امازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
         (['ninja', 'ananinja', 'نينجا'], 'نينجا'),
         (['panda', 'بنده'], 'بنده'),
         (['othaim', 'العثيم'], 'العثيم'),
+        (['iherb', 'اي هيرب', 'آي هيرب'], 'آي هيرب'),
+        (['trendyol', 'ترينديول', 'ترادينول'], 'ترينديول'),
+        (['aliexpress', 'علي اكسبريس', 'علي إكسبريس'], 'علي إكسبريس'),
         (['lulu', 'لولو'], 'لولو ماركت'),
-        (['tamimi', 'التميمي'], 'أسواق التميمي'),
         (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن')
     ]
     for keywords, clean_name in approved_stores:
@@ -103,36 +108,7 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. سحب أول 15 بطاقة من محرك جوجل للتسوق بالترتيب الأصلي
-    try:
-        shop_params = {
-            "engine": "google_shopping",
-            "q": product_name,
-            "location": "Jeddah, Makkah Province, Saudi Arabia",
-            "google_domain": "google.com.sa",
-            "gl": "sa",
-            "hl": "ar",
-            "api_key": SERPAPI_KEY
-        }
-        r_shop = requests.get(serpapi_url, params=shop_params, timeout=15)
-        if r_shop.status_code == 200:
-            s_data = r_shop.json()
-            shop_items = s_data.get('shopping_results', []) + s_data.get('inline_shopping_results', [])
-            for item in shop_items:
-                title = item.get('title', product_name)
-                source = item.get('source', '')
-                img = item.get('thumbnail', '')
-                link = item.get('link') or item.get('product_link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
-                price_val = item.get('extracted_price')
-                if not price_val:
-                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
-                    price_val = float(m.group(1)) if m else 0.0
-                if price_val > 0:
-                    add_offer(title, float(price_val), link, source, img)
-    except Exception as e:
-        print("SerpApi Shopping Error:", e)
-
-    # 2. سحب الأسعار المباشرة ومجلات العروض من بحث جوجل العادي
+    # 1. سحب المنتجات الدعائية (الإعلانات) + بطاقات التسوق من جدة بالترتيب
     try:
         web_params = {
             "engine": "google",
@@ -141,20 +117,31 @@ def hunt_product_price(product_name, ignored_list=None):
             "google_domain": "google.com.sa",
             "gl": "sa",
             "hl": "ar",
+            "device": "mobile",
             "api_key": SERPAPI_KEY
         }
         r_web = requests.get(serpapi_url, params=web_params, timeout=15)
         if r_web.status_code == 200:
             data = r_web.json()
-            for item in data.get('inline_shopping_results', []) + data.get('shopping_results', []):
+            ads_and_shop = (
+                data.get('inline_shopping_results', []) +
+                data.get('shopping_ads', []) +
+                data.get('ads', []) +
+                data.get('shopping_results', [])
+            )
+            for item in ads_and_shop:
                 title = item.get('title', product_name)
-                source = item.get('source', '')
+                source = item.get('source') or item.get('displayed_link') or ''
                 img = item.get('thumbnail', '')
                 link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
                 price_val = item.get('extracted_price')
-                if price_val and float(price_val) > 0:
+                if not price_val:
+                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(str(item.get('price', '')) + " " + str(item.get('snippet', ''))))
+                    price_val = float(m.group(1)) if m else 0.0
+                if price_val > 0:
                     add_offer(title, float(price_val), link, source, img)
 
+            # سحب عروض الرفوف والمجلات والروابط المباشرة للمتاجر الـ 10
             for res in data.get('organic_results', []):
                 m_title = res.get('title', '')
                 m_snip = clean_num(res.get('snippet', ''))
@@ -178,6 +165,34 @@ def hunt_product_price(product_name, ignored_list=None):
                     })
     except Exception as e:
         print("SerpApi Web Error:", e)
+
+    # 2. إكمال القائمة حتى 15 بطاقة من محرك google_shopping بالترتيب
+    if len(raw_offers) < 15:
+        try:
+            shop_params = {
+                "engine": "google_shopping",
+                "q": product_name,
+                "location": "Jeddah, Makkah Province, Saudi Arabia",
+                "google_domain": "google.com.sa",
+                "gl": "sa",
+                "hl": "ar",
+                "api_key": SERPAPI_KEY
+            }
+            r_shop = requests.get(serpapi_url, params=shop_params, timeout=15)
+            if r_shop.status_code == 200:
+                for item in r_shop.json().get('shopping_results', []):
+                    title = item.get('title', product_name)
+                    source = item.get('source', '')
+                    img = item.get('thumbnail', '')
+                    link = item.get('link') or item.get('product_link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                    price_val = item.get('extracted_price')
+                    if not price_val:
+                        m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
+                        price_val = float(m.group(1)) if m else 0.0
+                    if price_val > 0:
+                        add_offer(title, float(price_val), link, source, img)
+        except Exception as e:
+            print("SerpApi Shopping Error:", e)
 
     unique_offers = []
     seen_sigs = set()
@@ -229,8 +244,8 @@ def add_target():
     data = request.json
     conn = get_db()
     c = conn.cursor()
-    c.execute("INSERT INTO golden_hunter (product_name, target_price, current_price, product_url, found_store, offers_json, magazines_json, ignored_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-              (data['name'], float(data['target']), 0, '', 'في وضع التربص...', '[]', '[]', '[]'))
+    c.execute("INSERT INTO golden_hunter (product_name, current_price, product_url, found_store, offers_json, magazines_json, ignored_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+              (data['name'], 0, '', 'في وضع التربص...', '[]', '[]', '[]'))
     conn.commit()
     conn.close()
     return jsonify({'status': 'success'})
@@ -239,18 +254,17 @@ def add_target():
 def get_targets():
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, product_name, target_price, current_price, product_url, found_store, offers_json, magazines_json FROM golden_hunter")
+    c.execute("SELECT id, product_name, current_price, product_url, found_store, offers_json, magazines_json FROM golden_hunter")
     targets = []
     for r in c.fetchall():
-        offers = json.loads(r[6]) if r[6] else []
-        mags = json.loads(r[7]) if r[7] else []
+        offers = json.loads(r[5]) if r[5] else []
+        mags = json.loads(r[6]) if r[6] else []
         targets.append({
             'id': r[0],
             'name': r[1],
-            'target': r[2],
-            'current': r[3],
-            'url': r[4],
-            'store': r[5],
+            'current': r[2],
+            'url': r[3],
+            'store': r[4],
             'offers': offers,
             'magazines': mags
         })
@@ -300,27 +314,23 @@ def delete_target(target_id):
 def run_radar():
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, product_name, target_price, current_price, ignored_json FROM golden_hunter")
+    c.execute("SELECT id, product_name, current_price, ignored_json FROM golden_hunter")
     rows = c.fetchall()
     hits = 0
 
     for r in rows:
-        t_id, p_name, target_p, old_price = r[0], r[1], r[2], r[3]
-        ignored_list = json.loads(r[4]) if r[4] else []
+        t_id, p_name, old_price = r[0], r[1], r[2]
+        ignored_list = json.loads(r[3]) if r[3] else []
         found_price, found_url, found_store, offers_str, mags_str = hunt_product_price(p_name, ignored_list)
 
         if found_price > 0:
             c.execute("UPDATE golden_hunter SET current_price = ?, product_url = ?, found_store = ?, offers_json = ?, magazines_json = ? WHERE id = ?",
                       (found_price, found_url, found_store, offers_str, mags_str, t_id))
 
-            is_target_hit = (found_price <= target_p)
-            is_new_drop = (old_price > 0 and found_price < old_price)
-
-            if is_target_hit or is_new_drop:
+            if old_price > 0 and found_price < old_price:
                 hits += 1
-                reason = "وصل للسعر المستهدف!" if is_target_hit else f"انخفض السعر عن السابق ({old_price} ريال)!"
-                msg = f"المنتج: {p_name}\nالسعر الأرخص: {found_price} ريال في ({found_store})\nالمستهدف: {target_p} ريال\n{reason}"
-                send_ntfy_alert("صيد ثمين جديد! 🎯", msg, found_url)
+                msg = f"المنتج: {p_name}\nالسعر الجديد الأرخص: {found_price} ريال في ({found_store})\nكان سابقاً: {old_price} ريال"
+                send_ntfy_alert("انخفاض جديد في السعر! 📉🎯", msg, found_url)
         else:
             c.execute("UPDATE golden_hunter SET magazines_json = ? WHERE id = ?", (mags_str, t_id))
 
@@ -328,7 +338,7 @@ def run_radar():
     conn.close()
 
     if hits > 0:
-        return jsonify({'message': f"صيد ثمين! تم رصد {hits} عرض أرخص وإرسال تنبيه لهاتفك."})
+        return jsonify({'message': f"تم رصد {hits} انخفاض جديد في السعر وإرسال تنبيه لهاتفك!"})
     return jsonify({'message': "اكتملت دورة الفحص، وتم تحديث البطاقات ومجلات العروض."})
 
 if __name__ == '__main__':
