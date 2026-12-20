@@ -53,7 +53,6 @@ def send_ntfy_alert(title, message, url=""):
 
 def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
-    # المتاجر الـ 10 المعتمدة
     approved_stores = [
         (['amazon', 'أمازون', 'امازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
@@ -96,7 +95,6 @@ def hunt_product_price(product_name, ignored_list=None):
         store_clean = normalize_store_name(store_raw, url)
         if not store_clean or price < 2.0:
             return
-        # إنشاء معرف فريد للبطاقة للتحقق من عدم حذفها سابقاً من قبلك
         item_sig = f"{store_clean}_{round(price, 2)}_{title[:25]}".strip()
         if item_sig in ignored_list:
             return
@@ -110,8 +108,8 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. جلب بطاقات المتاجر (من جوجل للتسوق + بطاقات الصفحة الرئيسية) بحد أقصى 15 بطاقة
-    for endpoint_suffix in ["/shopping", "/search"]:
+    # 1. جلب أول 15 نتيجة بترتيب جوجل الأصلي من المتاجر الـ 10 المعتمدة
+    for endpoint_suffix in ["/search", "/shopping"]:
         try:
             endpoint = "https://" + "google." + "serper.dev" + endpoint_suffix
             payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
@@ -129,16 +127,16 @@ def hunt_product_price(product_name, ignored_list=None):
         except Exception as e:
             print("Search Error:", e)
 
-    # إزالة التكرار المتطابق 100% فقط، مع السماح بتعدد الخيارات من نفس المتجر حتى 15 بطاقة
+    # الحفاظ على ترتيب جوجل الأصلي وأخذ أول 15 نتيجة
     unique_offers = []
     seen_sigs = set()
-    for off in sorted(raw_offers, key=lambda x: x['price']):
+    for off in raw_offers:
         if off['sig'] not in seen_sigs:
             seen_sigs.add(off['sig'])
             unique_offers.append(off)
     top_15_offers = unique_offers[:15]
 
-    # 2. القسم الثاني: البحث الحصري في مجلات عروض الرفوف للمتاجر الـ 10
+    # 2. البحث الحصري في مجلات عروض الرفوف للمتاجر الـ 10
     try:
         search_endpoint = "https://" + "google." + "serper.dev" + "/search"
         mag_query = f'{product_name} (عروض OR مجلة OR تخفيضات) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي) (site:trweej.com OR site:saudioffers.net OR site:clicflyer.com OR site:d4donline.com OR عروض)'
@@ -164,7 +162,8 @@ def hunt_product_price(product_name, ignored_list=None):
 
     top_mags = magazines_list[:5]
     if top_15_offers:
-        return top_15_offers[0]['price'], top_15_offers[0]['url'], top_15_offers[0]['store'], json.dumps(top_15_offers, ensure_ascii=False), json.dumps(top_mags, ensure_ascii=False)
+        cheapest = min(top_15_offers, key=lambda x: x['price'])
+        return cheapest['price'], cheapest['url'], cheapest['store'], json.dumps(top_15_offers, ensure_ascii=False), json.dumps(top_mags, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]", json.dumps(top_mags, ensure_ascii=False)
 @app.route('/')
 def index():
@@ -243,13 +242,18 @@ def delete_sub_offer():
     if row:
         offers = json.loads(row[0]) if row[0] else []
         ignored = json.loads(row[1]) if row[1] else []
-        # حذف البطاقة الفرعية من القائمة وإضافتها للقائمة السوداء حتى لا تعود في الدوران
         new_offers = [o for o in offers if o.get('sig') != sig]
         if sig not in ignored:
             ignored.append(sig)
-        new_best = new_offers[0]['price'] if new_offers else 0.0
-        new_store = new_offers[0]['store'] if new_offers else "في وضع التربص..."
-        new_url = new_offers[0]['url'] if new_offers else ""
+        if new_offers:
+            cheapest = min(new_offers, key=lambda x: x['price'])
+            new_best = cheapest['price']
+            new_store = cheapest['store']
+            new_url = cheapest['url']
+        else:
+            new_best = 0.0
+            new_store = "في وضع التربص..."
+            new_url = ""
         c.execute("UPDATE golden_hunter SET offers_json = ?, ignored_json = ?, current_price = ?, found_store = ?, product_url = ? WHERE id = ?",
                   (json.dumps(new_offers, ensure_ascii=False), json.dumps(ignored, ensure_ascii=False), new_best, new_store, new_url, t_id))
         conn.commit()
