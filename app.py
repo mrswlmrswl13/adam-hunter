@@ -84,6 +84,7 @@ def hunt_product_price(product_name, ignored_list=None):
     raw_offers = []
     magazines_list = []
     g_search_base = "https://" + "www.google." + "com/search?hl=ar&gl=sa&q="
+    serpapi_url = "https://" + "serpapi.com" + "/search.json"
 
     def add_offer(title, price, url, store_raw, image_url=""):
         store_clean = normalize_store_name(store_raw, url)
@@ -102,36 +103,56 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
+    # 1. سحب أول 15 بطاقة من محرك جوجل للتسوق بالترتيب الأصلي
     try:
-        serpapi_url = "https://" + "serpapi.com" + "/search.json"
-        params = {
+        shop_params = {
+            "engine": "google_shopping",
+            "q": product_name,
+            "location": "Jeddah, Makkah Province, Saudi Arabia",
+            "google_domain": "google.com.sa",
+            "gl": "sa",
+            "hl": "ar",
+            "api_key": SERPAPI_KEY
+        }
+        r_shop = requests.get(serpapi_url, params=shop_params, timeout=15)
+        if r_shop.status_code == 200:
+            s_data = r_shop.json()
+            shop_items = s_data.get('shopping_results', []) + s_data.get('inline_shopping_results', [])
+            for item in shop_items:
+                title = item.get('title', product_name)
+                source = item.get('source', '')
+                img = item.get('thumbnail', '')
+                link = item.get('link') or item.get('product_link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                price_val = item.get('extracted_price')
+                if not price_val:
+                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
+                    price_val = float(m.group(1)) if m else 0.0
+                if price_val > 0:
+                    add_offer(title, float(price_val), link, source, img)
+    except Exception as e:
+        print("SerpApi Shopping Error:", e)
+
+    # 2. سحب الأسعار المباشرة ومجلات العروض من بحث جوجل العادي
+    try:
+        web_params = {
             "engine": "google",
             "q": product_name,
             "location": "Jeddah, Makkah Province, Saudi Arabia",
             "google_domain": "google.com.sa",
             "gl": "sa",
             "hl": "ar",
-            "device": "mobile",
             "api_key": SERPAPI_KEY
         }
-        resp = requests.get(serpapi_url, params=params, timeout=15)
-        if resp.status_code == 200:
-            data = resp.json()
-            all_shop_items = (
-                data.get('inline_shopping_results', []) +
-                data.get('shopping_results', []) +
-                data.get('immersive_products', [])
-            )
-            for item in all_shop_items:
+        r_web = requests.get(serpapi_url, params=web_params, timeout=15)
+        if r_web.status_code == 200:
+            data = r_web.json()
+            for item in data.get('inline_shopping_results', []) + data.get('shopping_results', []):
                 title = item.get('title', product_name)
                 source = item.get('source', '')
                 img = item.get('thumbnail', '')
                 link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
                 price_val = item.get('extracted_price')
-                if not price_val:
-                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
-                    price_val = float(m.group(1)) if m else 0.0
-                if price_val > 0:
+                if price_val and float(price_val) > 0:
                     add_offer(title, float(price_val), link, source, img)
 
             for res in data.get('organic_results', []):
@@ -156,7 +177,7 @@ def hunt_product_price(product_name, ignored_list=None):
                         'url': m_link
                     })
     except Exception as e:
-        print("SerpApi Error:", e)
+        print("SerpApi Web Error:", e)
 
     unique_offers = []
     seen_sigs = set()
