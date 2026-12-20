@@ -50,29 +50,33 @@ def send_ntfy_alert(title, message, url=""):
     except Exception as e:
         print("Ntfy Error:", e)
 
-def normalize_store_name(store_text, url_text):
+def format_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
-    # استبعاد كارفور والدانوب والتميمي نهائياً
+    # استبعاد كارفور والدانوب والتميمي فقط
     if any(bad in combined for bad in ['carrefour', 'كارفور', 'danube', 'الدانوب', 'tamimi', 'التميمي']):
         return None
 
-    # المتاجر الـ 10 المعتمدة
-    approved_stores = [
+    # تنسيق أسماء المتاجر المعروفة، وقبول أي متجر آخر كما هو
+    known_names = [
         (['amazon', 'أمازون', 'امازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
         (['ninja', 'ananinja', 'نينجا'], 'نينجا'),
         (['panda', 'بنده'], 'بنده'),
         (['othaim', 'العثيم'], 'العثيم'),
         (['iherb', 'اي هيرب', 'آي هيرب'], 'آي هيرب'),
-        (['trendyol', 'ترينديول', 'ترادينول'], 'ترينديول'),
+        (['trendyol', 'ترينديول'], 'ترينديول'),
         (['aliexpress', 'علي اكسبريس', 'علي إكسبريس'], 'علي إكسبريس'),
         (['lulu', 'لولو'], 'لولو ماركت'),
-        (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن')
+        (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن'),
+        (['ebay'], 'eBay')
     ]
-    for keywords, clean_name in approved_stores:
+    for keywords, clean_name in known_names:
         if any(k in combined for k in keywords):
             return clean_name
-    return None
+
+    # إرجاع اسم المتجر الأصلي القادم من جوجل لأي متجر آخر (مثل متاجر الإطارات وقطع الغيار)
+    clean_raw = str(store_text).strip()
+    return clean_raw if clean_raw else None
 
 def clean_num(s):
     if not s:
@@ -92,7 +96,7 @@ def hunt_product_price(product_name, ignored_list=None):
     serpapi_url = "https://" + "serpapi.com" + "/search.json"
 
     def add_offer(title, price, url, store_raw, image_url=""):
-        store_clean = normalize_store_name(store_raw, url)
+        store_clean = format_store_name(store_raw, url)
         if not store_clean or price < 2.0:
             return
         item_sig = f"{store_clean}_{round(price, 2)}_{title[:25]}".strip()
@@ -108,7 +112,36 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. سحب المنتجات الدعائية (الإعلانات) + بطاقات التسوق من جدة بالترتيب
+    # 1. سحب المنتجات من محرك جوجل للتسوق (يشمل كافة المتاجر دون حصر)
+    try:
+        shop_params = {
+            "engine": "google_shopping",
+            "q": product_name,
+            "location": "Jeddah, Makkah Province, Saudi Arabia",
+            "google_domain": "google.com.sa",
+            "gl": "sa",
+            "hl": "ar",
+            "api_key": SERPAPI_KEY
+        }
+        r_shop = requests.get(serpapi_url, params=shop_params, timeout=15)
+        if r_shop.status_code == 200:
+            s_data = r_shop.json()
+            shop_items = s_data.get('shopping_results', []) + s_data.get('inline_shopping_results', [])
+            for item in shop_items:
+                title = item.get('title', product_name)
+                source = item.get('source', '')
+                img = item.get('thumbnail', '')
+                link = item.get('link') or item.get('product_link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                price_val = item.get('extracted_price')
+                if not price_val:
+                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
+                    price_val = float(m.group(1)) if m else 0.0
+                if price_val > 0:
+                    add_offer(title, float(price_val), link, source, img)
+    except Exception as e:
+        print("SerpApi Shopping Error:", e)
+
+    # 2. سحب البطاقات المدمجة والروابط المباشرة ومجلات العروض من بحث جوجل العادي
     try:
         web_params = {
             "engine": "google",
@@ -123,30 +156,21 @@ def hunt_product_price(product_name, ignored_list=None):
         r_web = requests.get(serpapi_url, params=web_params, timeout=15)
         if r_web.status_code == 200:
             data = r_web.json()
-            ads_and_shop = (
-                data.get('inline_shopping_results', []) +
-                data.get('shopping_ads', []) +
-                data.get('ads', []) +
-                data.get('shopping_results', [])
-            )
-            for item in ads_and_shop:
+            for item in data.get('inline_shopping_results', []) + data.get('shopping_results', []):
                 title = item.get('title', product_name)
-                source = item.get('source') or item.get('displayed_link') or ''
+                source = item.get('source', '')
                 img = item.get('thumbnail', '')
                 link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
                 price_val = item.get('extracted_price')
-                if not price_val:
-                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(str(item.get('price', '')) + " " + str(item.get('snippet', ''))))
-                    price_val = float(m.group(1)) if m else 0.0
-                if price_val > 0:
+                if price_val and float(price_val) > 0:
                     add_offer(title, float(price_val), link, source, img)
 
-            # سحب عروض الرفوف والمجلات والروابط المباشرة للمتاجر الـ 10
             for res in data.get('organic_results', []):
                 m_title = res.get('title', '')
                 m_snip = clean_num(res.get('snippet', ''))
                 m_link = res.get('link', '')
-                store_found = normalize_store_name(m_title + " " + m_snip, m_link)
+                raw_domain = res.get('source') or (m_link.split('/')[2].replace('www.', '') if 'http' in m_link else '')
+                store_found = format_store_name(raw_domain, m_link)
 
                 rich_price = res.get('rich_snippet', {}).get('top', {}).get('detected_extensions', {}).get('price')
                 if not rich_price:
@@ -165,34 +189,6 @@ def hunt_product_price(product_name, ignored_list=None):
                     })
     except Exception as e:
         print("SerpApi Web Error:", e)
-
-    # 2. إكمال القائمة حتى 15 بطاقة من محرك google_shopping بالترتيب
-    if len(raw_offers) < 15:
-        try:
-            shop_params = {
-                "engine": "google_shopping",
-                "q": product_name,
-                "location": "Jeddah, Makkah Province, Saudi Arabia",
-                "google_domain": "google.com.sa",
-                "gl": "sa",
-                "hl": "ar",
-                "api_key": SERPAPI_KEY
-            }
-            r_shop = requests.get(serpapi_url, params=shop_params, timeout=15)
-            if r_shop.status_code == 200:
-                for item in r_shop.json().get('shopping_results', []):
-                    title = item.get('title', product_name)
-                    source = item.get('source', '')
-                    img = item.get('thumbnail', '')
-                    link = item.get('link') or item.get('product_link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
-                    price_val = item.get('extracted_price')
-                    if not price_val:
-                        m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
-                        price_val = float(m.group(1)) if m else 0.0
-                    if price_val > 0:
-                        add_offer(title, float(price_val), link, source, img)
-        except Exception as e:
-            print("SerpApi Shopping Error:", e)
 
     unique_offers = []
     seen_sigs = set()
