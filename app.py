@@ -9,7 +9,7 @@ from flask import Flask, render_template, request, jsonify
 base_dir = os.getcwd()
 tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
-DB_PATH = os.path.join(base_dir, 'hunter_v2.db')
+DB_PATH = os.path.join(base_dir, 'hunter_v5.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPER_API_KEY = os.environ.get("SERPER_API_KEY", "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6")
@@ -17,7 +17,6 @@ SERPER_API_KEY = os.environ.get("SERPER_API_KEY", "b6d62c0c6847d1dae3fba23744cb0
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute('''CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE)''')
     c.execute('''CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY AUTOINCREMENT, category_name TEXT, title TEXT)''')
     c.execute('''CREATE TABLE IF NOT EXISTS golden_hunter (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -26,7 +25,9 @@ def init_db():
         current_price REAL,
         product_url TEXT,
         found_store TEXT,
-        offers_json TEXT
+        offers_json TEXT,
+        magazines_json TEXT,
+        ignored_json TEXT
     )''')
     conn.commit()
     conn.close()
@@ -34,14 +35,7 @@ def init_db():
 init_db()
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    try:
-        c.execute("ALTER TABLE golden_hunter ADD COLUMN offers_json TEXT")
-        conn.commit()
-    except Exception:
-        pass
-    return conn
+    return sqlite3.connect(DB_PATH)
 
 def send_ntfy_alert(title, message, url=""):
     headers = {
@@ -59,6 +53,7 @@ def send_ntfy_alert(title, message, url=""):
 
 def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
+    # المتاجر الـ 10 المعتمدة
     approved_stores = [
         (['amazon', 'أمازون', 'امازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
@@ -69,120 +64,111 @@ def normalize_store_name(store_text, url_text):
         (['lulu', 'لولو'], 'لولو ماركت'),
         (['danube', 'الدانوب'], 'الدانوب'),
         (['tamimi', 'التميمي'], 'أسواق التميمي'),
-        (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن'),
-        (['aliexpress', 'علي اكسبريس', 'علي إكسبريس'], 'علي إكسبريس'),
-        (['trendyol', 'ترينديول'], 'ترينديول'),
-        (['jahez', 'جاهز'], 'جاهز')
+        (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن')
     ]
     for keywords, clean_name in approved_stores:
         if any(k in combined for k in keywords):
             return clean_name
     return None
 
-def is_wrong_category(text):
-    t = str(text).lower()
-    bad_words = ['الجسم', 'البشره', 'البشرة', 'الوجه', 'لوشن', 'كريم', 'شامبو', 'body', 'lotion', 'skin', 'cream', 'hair', 'منتهي', 'انتهى', 'expired', 'غير متوفر']
-    return any(w in t for w in bad_words)
+def clean_num(s):
+    if not s:
+        return ""
+    s = str(s)
+    for ar, en in zip('٠١٢٣٤٥٦٧٨٩٫,', '0123456789..'):
+        s = s.replace(ar, en)
+    return s
 
-def hunt_product_price(product_name, target_price=0):
+def hunt_product_price(product_name, ignored_list=None):
+    if ignored_list is None:
+        ignored_list = []
+
     headers = {
         'X-API-KEY': SERPER_API_KEY,
         'Content-Type': 'application/json'
     }
 
     raw_offers = []
+    magazines_list = []
     g_search_base = "https://" + "www.google." + "com/search?hl=ar&gl=sa&q="
-    min_logical_price = max(3.0, float(target_price) * 0.35)
 
-    def clean_num(s):
-        if not s:
-            return ""
-        s = str(s)
-        for ar, en in zip('٠١٢٣٤٥٦٧٨٩٫,', '0123456789..'):
-            s = s.replace(ar, en)
-        return s
-
-    def add_offer(price, url, store_raw, title_text=""):
-        if is_wrong_category(title_text):
-            return
+    def add_offer(title, price, url, store_raw, image_url=""):
         store_clean = normalize_store_name(store_raw, url)
-        if not store_clean or price < min_logical_price:
+        if not store_clean or price < 2.0:
+            return
+        # إنشاء معرف فريد للبطاقة للتحقق من عدم حذفها سابقاً من قبلك
+        item_sig = f"{store_clean}_{round(price, 2)}_{title[:25]}".strip()
+        if item_sig in ignored_list:
             return
         final_url = url if (str(url).startswith('http') and 'google.com' not in str(url)) else g_search_base + urllib.parse.quote(f"{product_name} {store_clean}")
-        raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
+        raw_offers.append({
+            'sig': item_sig,
+            'title': title[:65],
+            'price': round(price, 2),
+            'store': store_clean,
+            'url': final_url,
+            'image': image_url
+        })
 
-    # 1. البحث المباشر في جوجل للتسوق
-    try:
-        shop_endpoint = "https://" + "google." + "serper.dev" + "/shopping"
-        payload_shop = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
-        r_shop = requests.post(shop_endpoint, headers=headers, json=payload_shop, timeout=12)
-        if r_shop.status_code == 200:
-            for item in r_shop.json().get('shopping', []):
-                title = item.get('title', '')
-                source = item.get('source', '')
-                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
-                price_str = clean_num(item.get('price', ''))
-                m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
-                if m:
-                    add_offer(float(m.group(1)), link, source, title)
-    except Exception as e:
-        print("Shopping Error:", e)
+    # 1. جلب بطاقات المتاجر (من جوجل للتسوق + بطاقات الصفحة الرئيسية) بحد أقصى 15 بطاقة
+    for endpoint_suffix in ["/shopping", "/search"]:
+        try:
+            endpoint = "https://" + "google." + "serper.dev" + endpoint_suffix
+            payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
+            resp = requests.post(endpoint, headers=headers, json=payload, timeout=12)
+            if resp.status_code == 200:
+                for item in resp.json().get('shopping', []):
+                    title = item.get('title', product_name)
+                    source = item.get('source', '')
+                    img = item.get('imageUrl', '')
+                    link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                    price_str = clean_num(item.get('price', ''))
+                    m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
+                    if m:
+                        add_offer(title, float(m.group(1)), link, source, img)
+        except Exception as e:
+            print("Search Error:", e)
 
-    # 2. البحث في صفحة جوجل الرئيسية (لجلب بطاقات المنتجات المعروضة ومجلات العروض)
+    # إزالة التكرار المتطابق 100% فقط، مع السماح بتعدد الخيارات من نفس المتجر حتى 15 بطاقة
+    unique_offers = []
+    seen_sigs = set()
+    for off in sorted(raw_offers, key=lambda x: x['price']):
+        if off['sig'] not in seen_sigs:
+            seen_sigs.add(off['sig'])
+            unique_offers.append(off)
+    top_15_offers = unique_offers[:15]
+
+    # 2. القسم الثاني: البحث الحصري في مجلات عروض الرفوف للمتاجر الـ 10
     try:
         search_endpoint = "https://" + "google." + "serper.dev" + "/search"
-        payload_main = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
-        r_main = requests.post(search_endpoint, headers=headers, json=payload_main, timeout=12)
-        if r_main.status_code == 200:
-            data_main = r_main.json()
-            for item in data_main.get('shopping', []):
-                title = item.get('title', '')
-                source = item.get('source', '')
-                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
-                price_str = clean_num(item.get('price', ''))
-                m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
-                if m:
-                    add_offer(float(m.group(1)), link, source, title)
+        mag_query = f'{product_name} (عروض OR مجلة OR تخفيضات) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي) (site:trweej.com OR site:saudioffers.net OR site:clicflyer.com OR site:d4donline.com OR عروض)'
+        payload_mag = {"q": mag_query, "gl": "sa", "hl": "ar", "num": 15, "tbs": "qdr:w"}
+        r_mag = requests.post(search_endpoint, headers=headers, json=payload_mag, timeout=12)
+        if r_mag.status_code == 200:
+            for res in r_mag.json().get('organic', []):
+                m_title = res.get('title', '')
+                m_snip = clean_num(res.get('snippet', ''))
+                m_link = res.get('link', '')
+                store_found = normalize_store_name(m_title + " " + m_snip, m_link)
+                if store_found and not any(w in m_title for w in ['منتهي', 'انتهى']):
+                    price_m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|رس)', m_snip)
+                    p_text = f"{price_m.group(1)} ر.س" if price_m else "عرض مجلة"
+                    magazines_list.append({
+                        'store': store_found,
+                        'title': m_title[:60],
+                        'price_text': p_text,
+                        'url': m_link
+                    })
     except Exception as e:
-        print("Main Search Error:", e)
+        print("Magazine Error:", e)
 
-    unique_offers = []
-    seen_stores = set()
-    for off in sorted(raw_offers, key=lambda x: x['price']):
-        if off['store'] not in seen_stores:
-            seen_stores.add(off['store'])
-            unique_offers.append(off)
-
-    top_offers = unique_offers[:5]
-    if top_offers:
-        return top_offers[0]['price'], top_offers[0]['url'], top_offers[0]['store'], json.dumps(top_offers, ensure_ascii=False)
-    return 0.0, "", "في وضع التربص...", "[]"
+    top_mags = magazines_list[:5]
+    if top_15_offers:
+        return top_15_offers[0]['price'], top_15_offers[0]['url'], top_15_offers[0]['store'], json.dumps(top_15_offers, ensure_ascii=False), json.dumps(top_mags, ensure_ascii=False)
+    return 0.0, "", "في وضع التربص...", "[]", json.dumps(top_mags, ensure_ascii=False)
 @app.route('/')
 def index():
     return render_template('index.html')
-
-@app.route('/get_categories')
-def get_categories():
-    conn = get_db()
-    c = conn.cursor()
-    c.execute("SELECT name FROM categories")
-    cats = [row[0] for row in c.fetchall()]
-    conn.close()
-    return jsonify(cats)
-
-@app.route('/add_category', methods=['POST'])
-def add_category():
-    name = request.json.get('name')
-    if name:
-        conn = get_db()
-        c = conn.cursor()
-        try:
-            c.execute("INSERT INTO categories (name) VALUES (?)", (name,))
-            conn.commit()
-        except sqlite3.IntegrityError:
-            pass
-        conn.close()
-    return jsonify({'status': 'success'})
 
 @app.route('/get_items/<category>')
 def get_items(category):
@@ -217,8 +203,8 @@ def add_target():
     data = request.json
     conn = get_db()
     c = conn.cursor()
-    c.execute("INSERT INTO golden_hunter (product_name, target_price, current_price, product_url, found_store, offers_json) VALUES (?, ?, ?, ?, ?, ?)",
-              (data['name'], float(data['target']), 0, '', 'في وضع التربص...', '[]'))
+    c.execute("INSERT INTO golden_hunter (product_name, target_price, current_price, product_url, found_store, offers_json, magazines_json, ignored_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+              (data['name'], float(data['target']), 0, '', 'في وضع التربص...', '[]', '[]', '[]'))
     conn.commit()
     conn.close()
     return jsonify({'status': 'success'})
@@ -227,13 +213,11 @@ def add_target():
 def get_targets():
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, product_name, target_price, current_price, product_url, found_store, offers_json FROM golden_hunter")
+    c.execute("SELECT id, product_name, target_price, current_price, product_url, found_store, offers_json, magazines_json FROM golden_hunter")
     targets = []
     for r in c.fetchall():
-        try:
-            offers = json.loads(r[6]) if r[6] else []
-        except Exception:
-            offers = []
+        offers = json.loads(r[6]) if r[6] else []
+        mags = json.loads(r[7]) if r[7] else []
         targets.append({
             'id': r[0],
             'name': r[1],
@@ -241,10 +225,36 @@ def get_targets():
             'current': r[3],
             'url': r[4],
             'store': r[5],
-            'offers': offers
+            'offers': offers,
+            'magazines': mags
         })
     conn.close()
     return jsonify(targets)
+
+@app.route('/delete_sub_offer', methods=['POST'])
+def delete_sub_offer():
+    data = request.json
+    t_id = data['target_id']
+    sig = data['sig']
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("SELECT offers_json, ignored_json FROM golden_hunter WHERE id = ?", (t_id,))
+    row = c.fetchone()
+    if row:
+        offers = json.loads(row[0]) if row[0] else []
+        ignored = json.loads(row[1]) if row[1] else []
+        # حذف البطاقة الفرعية من القائمة وإضافتها للقائمة السوداء حتى لا تعود في الدوران
+        new_offers = [o for o in offers if o.get('sig') != sig]
+        if sig not in ignored:
+            ignored.append(sig)
+        new_best = new_offers[0]['price'] if new_offers else 0.0
+        new_store = new_offers[0]['store'] if new_offers else "في وضع التربص..."
+        new_url = new_offers[0]['url'] if new_offers else ""
+        c.execute("UPDATE golden_hunter SET offers_json = ?, ignored_json = ?, current_price = ?, found_store = ?, product_url = ? WHERE id = ?",
+                  (json.dumps(new_offers, ensure_ascii=False), json.dumps(ignored, ensure_ascii=False), new_best, new_store, new_url, t_id))
+        conn.commit()
+    conn.close()
+    return jsonify({'status': 'success'})
 
 @app.route('/delete_target/<int:target_id>', methods=['DELETE'])
 def delete_target(target_id):
@@ -259,18 +269,18 @@ def delete_target(target_id):
 def run_radar():
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, product_name, target_price, current_price FROM golden_hunter")
+    c.execute("SELECT id, product_name, target_price, current_price, ignored_json FROM golden_hunter")
     rows = c.fetchall()
     hits = 0
 
     for r in rows:
         t_id, p_name, target_p, old_price = r[0], r[1], r[2], r[3]
-        found_price, found_url, found_store, offers_str = hunt_product_price(p_name, target_p)
+        ignored_list = json.loads(r[4]) if r[4] else []
+        found_price, found_url, found_store, offers_str, mags_str = hunt_product_price(p_name, ignored_list)
 
         if found_price > 0:
-            best_price = found_price if (old_price == 0 or found_price < old_price) else old_price
-            c.execute("UPDATE golden_hunter SET current_price = ?, product_url = ?, found_store = ?, offers_json = ? WHERE id = ?",
-                      (best_price, found_url, found_store, offers_str, t_id))
+            c.execute("UPDATE golden_hunter SET current_price = ?, product_url = ?, found_store = ?, offers_json = ?, magazines_json = ? WHERE id = ?",
+                      (found_price, found_url, found_store, offers_str, mags_str, t_id))
 
             is_target_hit = (found_price <= target_p)
             is_new_drop = (old_price > 0 and found_price < old_price)
@@ -281,15 +291,14 @@ def run_radar():
                 msg = f"المنتج: {p_name}\nالسعر الأرخص: {found_price} ريال في ({found_store})\nالمستهدف: {target_p} ريال\n{reason}"
                 send_ntfy_alert("صيد ثمين جديد! 🎯", msg, found_url)
         else:
-            if old_price == 0:
-                c.execute("UPDATE golden_hunter SET found_store = ? WHERE id = ?", ("في وضع التربص...", t_id))
+            c.execute("UPDATE golden_hunter SET magazines_json = ? WHERE id = ?", (mags_str, t_id))
 
     conn.commit()
     conn.close()
 
     if hits > 0:
         return jsonify({'message': f"صيد ثمين! تم رصد {hits} عرض أرخص وإرسال تنبيه لهاتفك."})
-    return jsonify({'message': "اكتملت دورة الفحص، وتم تحديث قائمة أرخص 5 متاجر."})
+    return jsonify({'message': "اكتملت دورة الفحص، وتم تحديث البطاقات ومجلات العروض."})
 
 if __name__ == '__main__':
     app.run(debug=True)
