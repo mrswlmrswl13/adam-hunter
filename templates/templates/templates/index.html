@@ -5,30 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>قائمة آدم - الصياد الذهبي</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 15px; color: #333; }
-        .container { max-width: 500px; margin: auto; background: #fff; padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); }
-        h1 { text-align: center; color: #2c3e50; margin-bottom: 20px; font-size: 24px; }
-        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
-        .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; background: #e9ecef; color: #555; transition: 0.2s; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 12px; color: #333; }
+        .container { max-width: 520px; margin: auto; background: #fff; padding: 18px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); }
+        h1 { text-align: center; color: #2c3e50; margin-bottom: 18px; font-size: 24px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+        .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; background: #e9ecef; color: #555; }
         .tab-btn.active { background: #d49b27; color: #fff; }
-        input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 15px; }
-        .btn-gold { width: 100%; padding: 14px; background: #d49b27; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
-        .btn-green { width: 100%; padding: 14px; background: #1e9e5a; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 20px; }
-        .btn-green:disabled { background: #95a5a6; cursor: not-allowed; }
-        .card { border: 1px solid #e1e4e8; border-radius: 12px; padding: 15px; margin-bottom: 15px; background: #fafafa; }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 15px; }
+        .btn-gold { width: 100%; padding: 13px; background: #d49b27; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
+        .btn-green { width: 100%; padding: 13px; background: #1e9e5a; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 18px; }
+        .btn-green:disabled { background: #95a5a6; }
+        .card { border: 1px solid #dcdcdc; border-radius: 14px; padding: 14px; margin-bottom: 18px; background: #fafafa; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .product-title { font-size: 18px; font-weight: bold; color: #1a252f; }
-        .badge-wait { background: #6c757d; color: white; padding: 5px 10px; border-radius: 8px; font-size: 12px; }
-        .badge-hit { background: #1e9e5a; color: white; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; }
-        .target-info { font-size: 14px; color: #555; margin-bottom: 12px; }
-        .offers-list { list-style: none; padding: 0; margin: 10px 0; }
-        .offer-item { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 12px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 6px; }
-        .offer-item.best { border-right: 4px solid #1e9e5a; background: #f0fdf4; }
-        .offer-store { font-weight: bold; font-size: 14px; color: #2c3e50; }
-        .offer-price { font-weight: bold; font-size: 15px; color: #1e9e5a; }
-        .offer-link { background: #007bff; color: white; text-decoration: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
-        .btn-delete { width: 100%; padding: 8px; background: #dc3545; color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; margin-top: 8px; }
-        .footer { text-align: center; font-size: 12px; color: #888; margin-top: 20px; }
+        .badge-wait { background: #6c757d; color: white; padding: 4px 10px; border-radius: 8px; font-size: 12px; }
+        .badge-hit { background: #1e9e5a; color: white; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; }
+        .target-info { font-size: 13px; color: #555; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        .sub-card { display: flex; align-items: center; gap: 10px; background: #fff; padding: 8px; border: 1px solid #e6e6e6; border-radius: 10px; margin-bottom: 8px; }
+        .sub-card.best { border-right: 4px solid #1e9e5a; background: #f2fbf5; }
+        .sub-img { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid #eee; flex-shrink: 0; }
+        .sub-details { flex: 1; min-width: 0; }
+        .sub-title { font-size: 12px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; }
+        .sub-meta { display: flex; align-items: center; gap: 8px; }
+        .sub-store { font-weight: bold; font-size: 13px; color: #2c3e50; }
+        .sub-price { font-weight: bold; font-size: 14px; color: #1e9e5a; }
+        .sub-actions { display: flex; flex-direction: column; gap: 5px; }
+        .btn-visit { background: #007bff; color: white; text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: 11px; text-align: center; }
+        .btn-remove-sub { background: #ffeded; color: #d9534f; border: 1px solid #f5c6cb; padding: 3px 7px; border-radius: 6px; font-size: 11px; cursor: pointer; font-weight: bold; }
+        .mag-section { margin-top: 12px; background: #fff8e7; border: 1px dashed #d49b27; border-radius: 10px; padding: 10px; }
+        .mag-header { font-size: 13px; font-weight: bold; color: #9a6b0e; margin-bottom: 6px; }
+        .mag-item { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #f3e5c0; }
+        .mag-item:last-child { border-bottom: none; }
+        .btn-delete-all { width: 100%; padding: 9px; background: #dc3545; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; margin-top: 10px; }
     </style>
 </head>
 <body>
@@ -41,26 +49,20 @@
         <button class="tab-btn" id="tab-general" onclick="switchTab('general')">القائمة العامة</button>
     </div>
 
-    <!-- قسم الصياد الذهبي -->
     <div id="section-hunter">
         <input type="text" id="prod-name" placeholder="اسم المنتج (مثلاً: حليب الخير 400)">
         <input type="number" id="prod-target" placeholder="السعر الذهبي المستهدف (مثلاً: 25)">
-        <button class="btn-gold" onclick="addTarget()">إضافة هدف للصياد</button>
-        <button class="btn-green" id="scan-btn" onclick="runRadar()">تشغيل رادار الفحص الآن 🔍</button>
-
+        <button class="btn-gold" onclick="addTarget()">إضافة منتج للفحص</button>
+        <button class="btn-green" id="scan-btn" onclick="runRadar()">تحديث وفحص الأسعار الآن 🔍</button>
         <div id="targets-list"></div>
     </div>
 
-    <!-- قسم القائمة العامة -->
     <div id="section-general" style="display:none;">
         <input type="text" id="item-title" placeholder="أضف غرضاً للقائمة العامة...">
         <button class="btn-gold" onclick="addGeneralItem()">إضافة للقائمة</button>
         <div id="general-list"></div>
     </div>
-
-    <div class="footer">الإصدار: V4.0 - رادار أرخص 5 متاجر معتمدة + مجلات العروض</div>
 </div>
-
 <script>
     function switchTab(tab) {
         document.getElementById('tab-hunter').classList.toggle('active', tab === 'hunter');
@@ -74,13 +76,11 @@
         const name = document.getElementById('prod-name').value.trim();
         const target = document.getElementById('prod-target').value.trim();
         if (!name || !target) return alert("يرجى إدخال اسم المنتج والسعر المستهدف");
-
         await fetch('/add_target', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name, target })
         });
-
         document.getElementById('prod-name').value = '';
         document.getElementById('prod-target').value = '';
         await loadTargets();
@@ -90,8 +90,7 @@
     async function runRadar() {
         const btn = document.getElementById('scan-btn');
         btn.disabled = true;
-        btn.innerText = "جاري مسح جوجل ومجلات العروض... ⏳";
-
+        btn.innerText = "جاري جلب 15 خيار ومجلات العروض... ⏳";
         try {
             const res = await fetch('/run_radar');
             const data = await res.json();
@@ -99,9 +98,17 @@
         } catch (e) {
             alert("حدث خطأ أثناء الاتصال بالسيرفر");
         }
-
         btn.disabled = false;
-        btn.innerText = "تشغيل رادار الفحص الآن 🔍";
+        btn.innerText = "تحديث وفحص الأسعار الآن 🔍";
+        loadTargets();
+    }
+
+    async function removeSubOffer(targetId, sig) {
+        await fetch('/delete_sub_offer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target_id: targetId, sig: sig })
+        });
         loadTargets();
     }
 
@@ -114,25 +121,46 @@
         targets.forEach(t => {
             const hasOffers = t.offers && t.offers.length > 0;
             const isHit = hasOffers && t.offers[0].price <= t.target;
-            const badgeHtml = isHit
-                ? `<span class="badge-hit">تم الصيد! 🎯</span>`
-                : `<span class="badge-wait">${hasOffers ? 'مراقبة انخفاض السعر...' : 'في وضع التربص...'}</span>`;
+            const badgeHtml = isHit ? `<span class="badge-hit">تم الصيد! 🎯</span>` : `<span class="badge-wait">${hasOffers ? 'يراقب المختارة...' : 'في وضع التربص...'}</span>`;
 
             let offersHtml = '';
             if (hasOffers) {
-                offersHtml = '<ul class="offers-list">';
                 t.offers.forEach((off, idx) => {
+                    const imgTag = off.image ? `<img src="${off.image}" class="sub-img" alt="صورة">` : `<div class="sub-img" style="display:flex;align-items:center;justify-content:center;font-size:18px;">🛒</div>`;
+                    const safeSig = off.sig.replace(/'/g, "\\'");
                     offersHtml += `
-                        <li class="offer-item ${idx === 0 ? 'best' : ''}">
-                            <span class="offer-store">${idx + 1}. ${off.store}</span>
-                            <span class="offer-price">${off.price} ر.س</span>
-                            <a href="${off.url}" target="_blank" class="offer-link">المتجر</a>
-                        </li>
+                        <div class="sub-card ${idx === 0 ? 'best' : ''}">
+                            ${imgTag}
+                            <div class="sub-details">
+                                <div class="sub-title" title="${off.title}">${off.title}</div>
+                                <div class="sub-meta">
+                                    <span class="sub-store">${off.store}</span>
+                                    <span class="sub-price">${off.price} ر.س</span>
+                                </div>
+                            </div>
+                            <div class="sub-actions">
+                                <a href="${off.url}" target="_blank" class="btn-visit">المتجر</a>
+                                <button class="btn-remove-sub" onclick="removeSubOffer(${t.id}, '${safeSig}')">حذف ✖</button>
+                            </div>
+                        </div>
                     `;
                 });
-                offersHtml += '</ul>';
             } else {
-                offersHtml = `<div style="font-size:13px; color:#888; margin:8px 0;">لم تُرصد أسعار مطابقة بعد، اضغط على زر الفحص.</div>`;
+                offersHtml = `<div style="font-size:13px; color:#888; margin:8px 0;">لا توجد بطاقات متبقية، اضغط على تحديث الفحص.</div>`;
+            }
+
+            let magsHtml = '';
+            if (t.magazines && t.magazines.length > 0) {
+                magsHtml = `<div class="mag-section"><div class="mag-header">📰 مجلات عروض الرفوف الحصرية للمتاجر:</div>`;
+                t.magazines.forEach(m => {
+                    magsHtml += `
+                        <div class="mag-item">
+                            <span><b>${m.store}:</b> ${m.title} (${m.price_text})</span>
+                            <a href="${m.url}" target="_blank" style="color:#007bff; text-decoration:none; font-weight:bold;">عرض</a>
+                        </div>
+                    `;
+                });
+                magsHtml += `</div>`;
             }
 
             container.innerHTML += `
@@ -142,10 +170,11 @@
                         ${badgeHtml}
                     </div>
                     <div class="target-info">
-                        المستهدف: <b>${t.target} ريال</b> | الأرخص المرصود: <b>${t.current > 0 ? t.current + ' ريال' : 'لم يُرصد'}</b>
+                        المستهدف: <b>${t.target} ريال</b> | الأرخص حالياً: <b>${t.current > 0 ? t.current + ' ريال' : 'لم يُحدد'}</b>
                     </div>
                     ${offersHtml}
-                    <button class="btn-delete" onclick="deleteTarget(${t.id})">حذف البطاقة (إيقاف المراقبة) 🗑️</button>
+                    ${magsHtml}
+                    <button class="btn-delete-all" onclick="deleteTarget(${t.id})">حذف المنتج بالكامل (إيقاف المراقبة) 🗑️</button>
                 </div>
             `;
         });
@@ -160,12 +189,7 @@
         const res = await fetch('/get_items/عام');
         const items = await res.json();
         const container = document.getElementById('general-list');
-        container.innerHTML = items.map(i => `
-            <div class="offer-item">
-                <span>${i.title}</span>
-                <button style="background:#dc3545; color:#fff; border:none; border-radius:6px; padding:4px 8px;" onclick="deleteGeneralItem(${i.id})">حذف</button>
-            </div>
-        `).join('');
+        container.innerHTML = items.map(i => `<div class="sub-card"><span style="flex:1">${i.title}</span><button class="btn-remove-sub" onclick="deleteGeneralItem(${i.id})">حذف</button></div>`).join('');
     }
 
     async function addGeneralItem() {
