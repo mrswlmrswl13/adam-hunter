@@ -50,9 +50,8 @@
     </div>
 
     <div id="section-hunter">
-        <input type="text" id="prod-name" placeholder="اسم المنتج (مثلاً: حليب الخير 400)">
-        <input type="number" id="prod-target" placeholder="السعر الذهبي المستهدف (مثلاً: 25)">
-        <button class="btn-gold" onclick="addTarget()">إضافة منتج للفحص</button>
+        <input type="text" id="prod-name" placeholder="اكتب اسم المنتج (مثلاً: كفر مقاس 14، جلوتين القمح)">
+        <button class="btn-gold" onclick="addTarget()">إضافة منتج للفحص الفوري</button>
         <button class="btn-green" id="scan-btn" onclick="runRadar()">تحديث وفحص الأسعار الآن 🔍</button>
         <div id="targets-list"></div>
     </div>
@@ -74,15 +73,13 @@
 
     async function addTarget() {
         const name = document.getElementById('prod-name').value.trim();
-        const target = document.getElementById('prod-target').value.trim();
-        if (!name || !target) return alert("يرجى إدخال اسم المنتج والسعر المستهدف");
+        if (!name) return alert("يرجى إدخال اسم المنتج");
         await fetch('/add_target', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, target })
+            body: JSON.stringify({ name })
         });
         document.getElementById('prod-name').value = '';
-        document.getElementById('prod-target').value = '';
         await loadTargets();
         runRadar();
     }
@@ -90,7 +87,7 @@
     async function runRadar() {
         const btn = document.getElementById('scan-btn');
         btn.disabled = true;
-        btn.innerText = "جاري جلب 15 خيار ومجلات العروض... ⏳";
+        btn.innerText = "جاري جلب العروض والبطاقات... ⏳";
         try {
             const res = await fetch('/run_radar');
             const data = await res.json();
@@ -120,8 +117,7 @@
 
         targets.forEach(t => {
             const hasOffers = t.offers && t.offers.length > 0;
-            const isHit = hasOffers && t.offers[0].price <= t.target;
-            const badgeHtml = isHit ? `<span class="badge-hit">تم الصيد! 🎯</span>` : `<span class="badge-wait">${hasOffers ? 'يراقب المختارة...' : 'في وضع التربص...'}</span>`;
+            const badgeHtml = hasOffers ? `<span class="badge-hit">يراقب المختارة 🎯</span>` : `<span class="badge-wait">في وضع التربص...</span>`;
 
             let offersHtml = '';
             if (hasOffers) {
@@ -151,7 +147,7 @@
 
             let magsHtml = '';
             if (t.magazines && t.magazines.length > 0) {
-                magsHtml = `<div class="mag-section"><div class="mag-header">📰 مجلات عروض الرفوف الحصرية للمتاجر:</div>`;
+                magsHtml = `<div class="mag-section"><div class="mag-header">📰 مجلات عروض الرفوف والروابط المباشرة:</div>`;
                 t.magazines.forEach(m => {
                     magsHtml += `
                         <div class="mag-item">
@@ -170,7 +166,7 @@
                         ${badgeHtml}
                     </div>
                     <div class="target-info">
-                        المستهدف: <b>${t.target} ريال</b> | الأرخص حالياً: <b>${t.current > 0 ? t.current + ' ريال' : 'لم يُحدد'}</b>
+                        الأرخص حالياً: <b>${t.current > 0 ? t.current + ' ريال' : 'لم يُحدد'}</b>
                     </div>
                     ${offersHtml}
                     ${magsHtml}
