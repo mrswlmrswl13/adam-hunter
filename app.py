@@ -53,15 +53,14 @@ def send_ntfy_alert(title, message, url=""):
 
 def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
+    # المتاجر الـ 8 المعتمدة (بعد استبعاد كارفور والدانوب)
     approved_stores = [
         (['amazon', 'أمازون', 'امازون'], 'أمازون السعودية'),
         (['noon', 'نون'], 'نون'),
         (['ninja', 'ananinja', 'نينجا'], 'نينجا'),
         (['panda', 'بنده'], 'بنده'),
-        (['carrefour', 'كارفور'], 'كارفور'),
         (['othaim', 'العثيم'], 'العثيم'),
         (['lulu', 'لولو'], 'لولو ماركت'),
-        (['danube', 'الدانوب'], 'الدانوب'),
         (['tamimi', 'التميمي'], 'أسواق التميمي'),
         (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن')
     ]
@@ -112,12 +111,17 @@ def hunt_product_price(product_name, ignored_list=None):
             "google_domain": "google.com.sa",
             "gl": "sa",
             "hl": "ar",
+            "device": "mobile",
             "api_key": SERPAPI_KEY
         }
         resp = requests.get(serpapi_url, params=params, timeout=15)
         if resp.status_code == 200:
             data = resp.json()
-            all_shop_items = data.get('inline_shopping_results', []) + data.get('shopping_results', [])
+            all_shop_items = (
+                data.get('inline_shopping_results', []) +
+                data.get('shopping_results', []) +
+                data.get('immersive_products', [])
+            )
             for item in all_shop_items:
                 title = item.get('title', product_name)
                 source = item.get('source', '')
@@ -135,6 +139,13 @@ def hunt_product_price(product_name, ignored_list=None):
                 m_snip = clean_num(res.get('snippet', ''))
                 m_link = res.get('link', '')
                 store_found = normalize_store_name(m_title + " " + m_snip, m_link)
+
+                rich_price = res.get('rich_snippet', {}).get('top', {}).get('detected_extensions', {}).get('price')
+                if not rich_price:
+                    rich_price = res.get('rich_snippet', {}).get('bottom', {}).get('detected_extensions', {}).get('price')
+                if rich_price and store_found:
+                    add_offer(m_title, float(rich_price), m_link, store_found, res.get('thumbnail', ''))
+
                 if store_found and not any(w in m_title for w in ['منتهي', 'انتهى']):
                     price_m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|رس)', m_snip)
                     p_text = f"{price_m.group(1)} ر.س" if price_m else "صفحة المتجر / العرض"
@@ -160,7 +171,6 @@ def hunt_product_price(product_name, ignored_list=None):
         cheapest = min(top_15_offers, key=lambda x: x['price'])
         return cheapest['price'], cheapest['url'], cheapest['store'], json.dumps(top_15_offers, ensure_ascii=False), json.dumps(top_mags, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]", json.dumps(top_mags, ensure_ascii=False)
-
 @app.route('/')
 def index():
     return render_template('index.html')
