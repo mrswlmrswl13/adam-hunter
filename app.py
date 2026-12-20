@@ -1,5 +1,3 @@
-
-
 import os
 import re
 import json
@@ -14,7 +12,7 @@ app = Flask(__name__, template_folder=tpl_dir)
 DB_PATH = os.path.join(base_dir, 'hunter_v5.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
-SERPER_API_KEY = os.environ.get("SERPER_API_KEY", "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6")
+SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951b44ee6f5f26b0305d6f53a514af6ba156a4522233733f87d6d759435850")
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -80,46 +78,9 @@ def clean_num(s):
         s = s.replace(ar, en)
     return s
 
-def is_brand_match(product_name, title, link=""):
-    # استخراج الكلمات النصية من بحث المستخدم (باستثناء الكلمات العامة جداً والأرقام)
-    generic_words = {'حليب', 'تونة', 'تونه', 'زيت', 'ارز', 'رز', 'سكر', 'شاي', 'قهوة', 'قهوه', 'ماء', 'مياه', 'دجاج', 'جبن', 'جبنة', 'معجون', 'مجفف', 'بودرة', 'بودره', 'كامل', 'الدسم', 'قليل', 'جم', 'جرام', 'كيلو', 'مل', 'لتر'}
-    brand_map = {
-        'الخير': ['الخير', 'alkhair', 'al khair', 'al-khair'],
-        'انلين': ['انلين', 'أنلين', 'anlene'],
-        'المراعي': ['المراعي', 'almarai'],
-        'ندى': ['ندى', 'ندا', 'nada'],
-        'السعودية': ['السعودية', 'السعوديه', 'saudia'],
-        'لونا': ['لونا', 'luna'],
-        'نيدو': ['نيدو', 'nido'],
-        'نستله': ['نستله', 'nestle'],
-        'بوني': ['بوني', 'bonny'],
-        'قودي': ['قودي', 'goody'],
-        'بوتان': ['بوتان', 'botan'],
-        'العافية': ['العافية', 'العافيه', 'afia'],
-        'عافية': ['عافية', 'عافيه', 'afia'],
-        'نور': ['نور', 'noor'],
-        'الأسرة': ['الأسرة', 'الاسرة', 'الاسره', 'alosra'],
-        'الوليمة': ['الوليمة', 'الوليمه', 'alwalimah'],
-        'أبو كاس': ['كاس', 'abukass', 'abu kass']
-    }
-    words = [w for w in re.findall(r'[^\d\s]+', product_name.lower()) if w not in generic_words and len(w) > 1]
-    if not words:
-        return True
-    target_text = (str(title) + " " + str(link)).lower()
-    for w in words:
-        variants = brand_map.get(w, [w])
-        if any(v in target_text for v in variants):
-            return True
-    return False
-
 def hunt_product_price(product_name, ignored_list=None):
     if ignored_list is None:
         ignored_list = []
-
-    headers = {
-        'X-API-KEY': SERPER_API_KEY,
-        'Content-Type': 'application/json'
-    }
 
     raw_offers = []
     magazines_list = []
@@ -129,12 +90,10 @@ def hunt_product_price(product_name, ignored_list=None):
         store_clean = normalize_store_name(store_raw, url)
         if not store_clean or price < 2.0:
             return
-        if not is_brand_match(product_name, title, url):
-            return
         item_sig = f"{store_clean}_{round(price, 2)}_{title[:25]}".strip()
         if item_sig in ignored_list:
             return
-        final_url = url if (str(url).startswith('http') and 'google.com' not in str(url)) else g_search_base + urllib.parse.quote(f"{product_name} {store_clean}")
+        final_url = url if str(url).startswith('http') else g_search_base + urllib.parse.quote(f"{product_name} {store_clean}")
         raw_offers.append({
             'sig': item_sig,
             'title': title[:65],
@@ -144,31 +103,49 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. جلب البطاقات من جدة (نفس موقعك الجغرافي في جوجل)
-    for endpoint_suffix in ["/search", "/shopping"]:
-        try:
-            endpoint = "https://" + "google." + "serper.dev" + endpoint_suffix
-            payload = {
-                "q": product_name,
-                "gl": "sa",
-                "hl": "ar",
-                "location": "Jeddah, Makkah Province, Saudi Arabia",
-                "num": 60
-            }
-            resp = requests.post(endpoint, headers=headers, json=payload, timeout=12)
-            if resp.status_code == 200:
-                data = resp.json()
-                for item in data.get('shopping', []):
-                    title = item.get('title', product_name)
-                    source = item.get('source', '')
-                    img = item.get('imageUrl', '')
-                    link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
-                    price_str = clean_num(item.get('price', ''))
-                    m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
-                    if m:
-                        add_offer(title, float(m.group(1)), link, source, img)
-        except Exception as e:
-            print("Search Error:", e)
+    try:
+        serpapi_url = "https://" + "serpapi.com" + "/search.json"
+        params = {
+            "engine": "google",
+            "q": product_name,
+            "location": "Jeddah, Makkah Province, Saudi Arabia",
+            "google_domain": "google.com.sa",
+            "gl": "sa",
+            "hl": "ar",
+            "api_key": SERPAPI_KEY
+        }
+        resp = requests.get(serpapi_url, params=params, timeout=15)
+        if resp.status_code == 200:
+            data = resp.json()
+            all_shop_items = data.get('inline_shopping_results', []) + data.get('shopping_results', [])
+            for item in all_shop_items:
+                title = item.get('title', product_name)
+                source = item.get('source', '')
+                img = item.get('thumbnail', '')
+                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                price_val = item.get('extracted_price')
+                if not price_val:
+                    m = re.search(r'(\d+(?:\.\d{1,2})?)', clean_num(item.get('price', '')))
+                    price_val = float(m.group(1)) if m else 0.0
+                if price_val > 0:
+                    add_offer(title, float(price_val), link, source, img)
+
+            for res in data.get('organic_results', []):
+                m_title = res.get('title', '')
+                m_snip = clean_num(res.get('snippet', ''))
+                m_link = res.get('link', '')
+                store_found = normalize_store_name(m_title + " " + m_snip, m_link)
+                if store_found and not any(w in m_title for w in ['منتهي', 'انتهى']):
+                    price_m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|رس)', m_snip)
+                    p_text = f"{price_m.group(1)} ر.س" if price_m else "صفحة المتجر / العرض"
+                    magazines_list.append({
+                        'store': store_found,
+                        'title': m_title[:60],
+                        'price_text': p_text,
+                        'url': m_link
+                    })
+    except Exception as e:
+        print("SerpApi Error:", e)
 
     unique_offers = []
     seen_sigs = set()
@@ -177,32 +154,8 @@ def hunt_product_price(product_name, ignored_list=None):
             seen_sigs.add(off['sig'])
             unique_offers.append(off)
     top_15_offers = unique_offers[:15]
-
-    # 2. البحث الحصري في مجلات عروض الرفوف للمتاجر الـ 10
-    try:
-        search_endpoint = "https://" + "google." + "serper.dev" + "/search"
-        mag_query = f'{product_name} (عروض OR مجلة OR تخفيضات) (بنده OR العثيم OR كارفور OR الدانوب OR لولو OR التميمي) (site:trweej.com OR site:saudioffers.net OR site:clicflyer.com OR site:d4donline.com OR عروض)'
-        payload_mag = {"q": mag_query, "gl": "sa", "hl": "ar", "num": 15, "tbs": "qdr:w"}
-        r_mag = requests.post(search_endpoint, headers=headers, json=payload_mag, timeout=12)
-        if r_mag.status_code == 200:
-            for res in r_mag.json().get('organic', []):
-                m_title = res.get('title', '')
-                m_snip = clean_num(res.get('snippet', ''))
-                m_link = res.get('link', '')
-                store_found = normalize_store_name(m_title + " " + m_snip, m_link)
-                if store_found and not any(w in m_title for w in ['منتهي', 'انتهى']):
-                    price_m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ريال|ر\.س|رس)', m_snip)
-                    p_text = f"{price_m.group(1)} ر.س" if price_m else "عرض مجلة"
-                    magazines_list.append({
-                        'store': store_found,
-                        'title': m_title[:60],
-                        'price_text': p_text,
-                        'url': m_link
-                    })
-    except Exception as e:
-        print("Magazine Error:", e)
-
     top_mags = magazines_list[:5]
+
     if top_15_offers:
         cheapest = min(top_15_offers, key=lambda x: x['price'])
         return cheapest['price'], cheapest['url'], cheapest['store'], json.dumps(top_15_offers, ensure_ascii=False), json.dumps(top_mags, ensure_ascii=False)
