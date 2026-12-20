@@ -1,3 +1,5 @@
+
+
 import os
 import re
 import json
@@ -78,6 +80,38 @@ def clean_num(s):
         s = s.replace(ar, en)
     return s
 
+def is_brand_match(product_name, title, link=""):
+    # استخراج الكلمات النصية من بحث المستخدم (باستثناء الكلمات العامة جداً والأرقام)
+    generic_words = {'حليب', 'تونة', 'تونه', 'زيت', 'ارز', 'رز', 'سكر', 'شاي', 'قهوة', 'قهوه', 'ماء', 'مياه', 'دجاج', 'جبن', 'جبنة', 'معجون', 'مجفف', 'بودرة', 'بودره', 'كامل', 'الدسم', 'قليل', 'جم', 'جرام', 'كيلو', 'مل', 'لتر'}
+    brand_map = {
+        'الخير': ['الخير', 'alkhair', 'al khair', 'al-khair'],
+        'انلين': ['انلين', 'أنلين', 'anlene'],
+        'المراعي': ['المراعي', 'almarai'],
+        'ندى': ['ندى', 'ندا', 'nada'],
+        'السعودية': ['السعودية', 'السعوديه', 'saudia'],
+        'لونا': ['لونا', 'luna'],
+        'نيدو': ['نيدو', 'nido'],
+        'نستله': ['نستله', 'nestle'],
+        'بوني': ['بوني', 'bonny'],
+        'قودي': ['قودي', 'goody'],
+        'بوتان': ['بوتان', 'botan'],
+        'العافية': ['العافية', 'العافيه', 'afia'],
+        'عافية': ['عافية', 'عافيه', 'afia'],
+        'نور': ['نور', 'noor'],
+        'الأسرة': ['الأسرة', 'الاسرة', 'الاسره', 'alosra'],
+        'الوليمة': ['الوليمة', 'الوليمه', 'alwalimah'],
+        'أبو كاس': ['كاس', 'abukass', 'abu kass']
+    }
+    words = [w for w in re.findall(r'[^\d\s]+', product_name.lower()) if w not in generic_words and len(w) > 1]
+    if not words:
+        return True
+    target_text = (str(title) + " " + str(link)).lower()
+    for w in words:
+        variants = brand_map.get(w, [w])
+        if any(v in target_text for v in variants):
+            return True
+    return False
+
 def hunt_product_price(product_name, ignored_list=None):
     if ignored_list is None:
         ignored_list = []
@@ -95,6 +129,8 @@ def hunt_product_price(product_name, ignored_list=None):
         store_clean = normalize_store_name(store_raw, url)
         if not store_clean or price < 2.0:
             return
+        if not is_brand_match(product_name, title, url):
+            return
         item_sig = f"{store_clean}_{round(price, 2)}_{title[:25]}".strip()
         if item_sig in ignored_list:
             return
@@ -108,14 +144,21 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. جلب أول 15 نتيجة بترتيب جوجل الأصلي من المتاجر الـ 10 المعتمدة
+    # 1. جلب البطاقات من جدة (نفس موقعك الجغرافي في جوجل)
     for endpoint_suffix in ["/search", "/shopping"]:
         try:
             endpoint = "https://" + "google." + "serper.dev" + endpoint_suffix
-            payload = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
+            payload = {
+                "q": product_name,
+                "gl": "sa",
+                "hl": "ar",
+                "location": "Jeddah, Makkah Province, Saudi Arabia",
+                "num": 60
+            }
             resp = requests.post(endpoint, headers=headers, json=payload, timeout=12)
             if resp.status_code == 200:
-                for item in resp.json().get('shopping', []):
+                data = resp.json()
+                for item in data.get('shopping', []):
                     title = item.get('title', product_name)
                     source = item.get('source', '')
                     img = item.get('imageUrl', '')
@@ -127,7 +170,6 @@ def hunt_product_price(product_name, ignored_list=None):
         except Exception as e:
             print("Search Error:", e)
 
-    # الحفاظ على ترتيب جوجل الأصلي وأخذ أول 15 نتيجة
     unique_offers = []
     seen_sigs = set()
     for off in raw_offers:
@@ -165,6 +207,7 @@ def hunt_product_price(product_name, ignored_list=None):
         cheapest = min(top_15_offers, key=lambda x: x['price'])
         return cheapest['price'], cheapest['url'], cheapest['store'], json.dumps(top_15_offers, ensure_ascii=False), json.dumps(top_mags, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]", json.dumps(top_mags, ensure_ascii=False)
+
 @app.route('/')
 def index():
     return render_template('index.html')
