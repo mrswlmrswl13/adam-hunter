@@ -11,10 +11,8 @@ tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
 DB_PATH = os.path.join(base_dir, 'hunter_v2.db')
 
-
 NTFY_TOPIC = "adam_hunter_9988_sa"
-SERPER_API_KEY = "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6"
-
+SERPER_API_KEY = os.environ.get("SERPER_API_KEY", "b6d62c0c6847d1dae3fba23744cb08191cd8b2e6")
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -54,63 +52,10 @@ def send_ntfy_alert(title, message, url=""):
     if url:
         headers["Click"] = url
     try:
-        ntfy_endpoint = f"https://ntfy.sh{NTFY_TOPIC}"
+        ntfy_endpoint = "https://" + f"ntfy.sh/{NTFY_TOPIC}"
         requests.post(ntfy_endpoint, data=message.encode('utf-8'), headers=headers, timeout=5)
     except Exception as e:
         print("Ntfy Error:", e)
-
-def normalize_arabic(text):
-    if not text:
-        return ""
-    text = str(text).lower()
-    arabic_nums = str.maketrans('٠١٢٣٤٥٦٧٨٩٫,', '0123456789..')
-    text = text.translate(arabic_nums)
-    text = re.sub(r'[أإآ]', 'ا', text)
-    text = text.replace('ة', 'ه').replace('ى', 'ي')
-    return text
-
-
-def smart_match(query_name, item_title, relaxed=False):
-    clean_q = normalize_arabic(query_name).replace('بودره', '').replace('مجفف', '')
-    clean_t = normalize_arabic(item_title).replace('بودره', '').replace('مجفف', '')
-
-    synonyms = {
-        'انلين': ['انلين', 'anlene'],
-        'الخير': ['الخير', 'alkhair', 'al khair'],
-        'لونا': ['لونا', 'luna'],
-        'نسكافيه': ['نسكافيه', 'nescafe'],
-        'المراعي': ['المراعي', 'almarai'],
-        'ندى': ['ندى', 'ندا', 'nada'],
-        'السعوديه': ['السعوديه', 'saudia'],
-        'حليب': ['حليب', 'milk'],
-        'زيت': ['زيت', 'oil'],
-        'ارز': ['ارز', 'رز', 'rice'],
-        'سكر': ['سكر', 'sugar']
-    }
-
-    stop_words = {'شركه', 'من', 'في', 'مع', 'حجم', 'كبير', 'عبوه', 'علبه', 'كيلو', 'غرام', 'جرام', 'مل', 'لتر', 'كيس', 'كرتون', 'g', 'gm', 'kg', 'ml', 'l', 'عروض', 'مجله', 'تخفيضات'}
-    tokens = [w for w in re.findall(r'[\w\d]+', clean_q) if w not in stop_words]
-
-    if not tokens:
-        return True
-
-    matched_count = 0
-    for token in tokens:
-        if token.isdigit():
-            if re.search(r'(?<!\d)' + re.escape(token) + r'(?!\d)', clean_t):
-                matched_count += 1
-            elif not relaxed:
-                return False
-        else:
-            variants = synonyms.get(token, [token])
-            if any(v in clean_t for v in variants):
-                matched_count += 1
-            elif not relaxed:
-                return False
-
-    if relaxed:
-        return matched_count >= max(1, len(tokens) // 2)
-    return True
 
 def normalize_store_name(store_text, url_text):
     combined = (str(store_text) + " " + str(url_text)).lower()
@@ -125,6 +70,7 @@ def normalize_store_name(store_text, url_text):
         (['danube', 'الدانوب'], 'الدانوب'),
         (['tamimi', 'التميمي'], 'أسواق التميمي'),
         (['hungerstation', 'هنقرستيشن'], 'هنقرستيشن'),
+        (['aliexpress', 'علي اكسبريس', 'علي إكسبريس'], 'علي إكسبريس'),
         (['trendyol', 'ترينديول'], 'ترينديول'),
         (['jahez', 'جاهز'], 'جاهز')
     ]
@@ -133,17 +79,12 @@ def normalize_store_name(store_text, url_text):
             return clean_name
     return None
 
-def is_expired_offer(text):
-    t = str(text).lower()
-    expired_words = ['منتهي', 'انتهى', 'انتهت', 'expired', 'out of stock', 'نفدت', 'غير متوفر', 'سابقاً']
-    return any(w in t for w in expired_words)
-
 def is_wrong_category(text):
     t = str(text).lower()
     bad_words = ['الجسم', 'البشره', 'البشرة', 'الوجه', 'لوشن', 'كريم', 'شامبو', 'body', 'lotion', 'skin', 'cream', 'hair', 'منتهي', 'انتهى', 'expired', 'غير متوفر']
     return any(w in t for w in bad_words)
 
-def hunt_product_price(product_name):
+def hunt_product_price(product_name, target_price=0):
     headers = {
         'X-API-KEY': SERPER_API_KEY,
         'Content-Type': 'application/json'
@@ -151,6 +92,7 @@ def hunt_product_price(product_name):
 
     raw_offers = []
     g_search_base = "https://" + "www.google." + "com/search?hl=ar&gl=sa&q="
+    min_logical_price = max(3.0, float(target_price) * 0.35)
 
     def clean_num(s):
         if not s:
@@ -164,47 +106,15 @@ def hunt_product_price(product_name):
         if is_wrong_category(title_text):
             return
         store_clean = normalize_store_name(store_raw, url)
-        if not store_clean or price < 2.0:
+        if not store_clean or price < min_logical_price:
             return
-        # إنشاء رابط بحث مباشر باسم المنتج داخل المتجر أو جوجل لتجنب الروابط المعطوبة
-        final_url = url if (str(url).startswith('http') and 'https://google.com' not in str(url)) else g_search_base + urllib.parse.quote(f"{product_name} {store_clean}")
+        final_url = url if (str(url).startswith('http') and 'google.com' not in str(url)) else g_search_base + urllib.parse.quote(f"{product_name} {store_clean}")
         raw_offers.append({'price': round(price, 2), 'store': store_clean, 'url': final_url})
 
-    # 1. البحث في صفحة جوجل الرئيسية (تُرجع بطاقات المنتجات المعروضة + نتائج المتاجر ومجلات العروض)
-    try:
-        search_endpoint = "https://" + "google." + "serper.dev" + "/search"
-        payload_main = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
-        r_main = requests.post(search_endpoint, headers=headers, json=payload_main, timeout=12)
-        if r_main.status_code == 200:
-            data_main = r_main.json()
-            # التقاط بطاقات التسوق المدمجة في صفحة جوجل الرئيسية (مثل نون 19.95 وأمازون 28.26)
-            for item in data_main.get('shopping', []):
-                title = item.get('title', '')
-                source = item.get('source', '')
-                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
-                price_str = clean_num(item.get('price', ''))
-                m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
-                if m:
-                    add_offer(float(m.group(1)), link, source, title)
-
-            # التقاط الأسعار من نتائج البحث ومجلات العروض
-            core_word = normalize_arabic(product_name).split()[0]
-            for res in data_main.get('organic', []):
-                link = res.get('link', '')
-                if any(bad in link.lower() for bad in ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com']):
-                    continue
-                full_text = clean_num(res.get('title', '') + " " + res.get('snippet', ''))
-                if core_word in normalize_arabic(full_text) and not is_wrong_category(full_text):
-                    prices = extract_valid_prices(full_text, product_name)
-                    for p in prices:
-                        add_offer(p, link, full_text + " " + link, full_text)
-    except Exception as e:
-        print("Main Search Error:", e)
-
-    # 2. البحث في تبويب جوجل للتسوق المنفصل (Google Shopping SA)
+    # 1. البحث المباشر في جوجل للتسوق
     try:
         shop_endpoint = "https://" + "google." + "serper.dev" + "/shopping"
-        payload_shop = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
+        payload_shop = {"q": product_name, "gl": "sa", "hl": "ar", "num": 50}
         r_shop = requests.post(shop_endpoint, headers=headers, json=payload_shop, timeout=12)
         if r_shop.status_code == 200:
             for item in r_shop.json().get('shopping', []):
@@ -216,7 +126,25 @@ def hunt_product_price(product_name):
                 if m:
                     add_offer(float(m.group(1)), link, source, title)
     except Exception as e:
-        print("Shopping Tab Error:", e)
+        print("Shopping Error:", e)
+
+    # 2. البحث في صفحة جوجل الرئيسية (لجلب بطاقات المنتجات المعروضة ومجلات العروض)
+    try:
+        search_endpoint = "https://" + "google." + "serper.dev" + "/search"
+        payload_main = {"q": product_name, "gl": "sa", "hl": "ar", "num": 40}
+        r_main = requests.post(search_endpoint, headers=headers, json=payload_main, timeout=12)
+        if r_main.status_code == 200:
+            data_main = r_main.json()
+            for item in data_main.get('shopping', []):
+                title = item.get('title', '')
+                source = item.get('source', '')
+                link = item.get('link') or g_search_base + urllib.parse.quote(f"{product_name} {source}")
+                price_str = clean_num(item.get('price', ''))
+                m = re.search(r'(\d+(?:\.\d{1,2})?)', price_str)
+                if m:
+                    add_offer(float(m.group(1)), link, source, title)
+    except Exception as e:
+        print("Main Search Error:", e)
 
     unique_offers = []
     seen_stores = set()
@@ -229,9 +157,6 @@ def hunt_product_price(product_name):
     if top_offers:
         return top_offers[0]['price'], top_offers[0]['url'], top_offers[0]['store'], json.dumps(top_offers, ensure_ascii=False)
     return 0.0, "", "في وضع التربص...", "[]"
-
-
-
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -340,7 +265,7 @@ def run_radar():
 
     for r in rows:
         t_id, p_name, target_p, old_price = r[0], r[1], r[2], r[3]
-        found_price, found_url, found_store, offers_str = hunt_product_price(p_name)
+        found_price, found_url, found_store, offers_str = hunt_product_price(p_name, target_p)
 
         if found_price > 0:
             best_price = found_price if (old_price == 0 or found_price < old_price) else old_price
