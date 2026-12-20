@@ -92,8 +92,7 @@ def hunt_product_price(product_name, ignored_list=None):
     magazines_list = []
     g_search_base = "https://" + "www.google." + "com/search?hl=ar&gl=sa&q="
     serpapi_url = "https://" + "serpapi.com" + "/search.json"
-    # استخدام الرمز البريدي الدقيق 22442 جدة
-    exact_location = "22442, Jeddah, Saudi Arabia"
+    exact_location = "Jeddah, Makkah Province, Saudi Arabia"
 
     def add_offer(title, price, url, store_raw, image_url=""):
         store_clean = format_store_name(store_raw, url)
@@ -112,7 +111,7 @@ def hunt_product_price(product_name, ignored_list=None):
             'image': image_url
         })
 
-    # 1. سحب المنتجات من محرك جوجل للتسوق بناءً على الرمز البريدي 22442 جدة
+    # 1. سحب المنتجات من محرك جوجل للتسوق بناءً على موقع جدة المعتمد
     try:
         shop_params = {
             "engine": "google_shopping",
