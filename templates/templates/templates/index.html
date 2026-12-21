@@ -3,210 +3,169 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>قائمة آدم - الصياد الذهبي</title>
+    <title>قائمة آدم</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 12px; color: #333; }
-        .container { max-width: 520px; margin: auto; background: #fff; padding: 18px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); }
-        h1 { text-align: center; color: #2c3e50; margin-bottom: 18px; font-size: 24px; }
-        .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
-        .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; background: #e9ecef; color: #555; }
-        .tab-btn.active { background: #d49b27; color: #fff; }
-        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 15px; }
-        .btn-gold { width: 100%; padding: 13px; background: #d49b27; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
-        .btn-green { width: 100%; padding: 13px; background: #1e9e5a; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 18px; }
-        .btn-green:disabled { background: #95a5a6; }
-        .card { border: 1px solid #dcdcdc; border-radius: 14px; padding: 14px; margin-bottom: 18px; background: #fafafa; }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-        .product-title { font-size: 18px; font-weight: bold; color: #1a252f; }
-        .badge-wait { background: #6c757d; color: white; padding: 4px 10px; border-radius: 8px; font-size: 12px; }
-        .badge-hit { background: #1e9e5a; color: white; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; }
-        .target-info { font-size: 13px; color: #555; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; }
-        .sub-card { display: flex; align-items: center; gap: 10px; background: #fff; padding: 8px; border: 1px solid #e6e6e6; border-radius: 10px; margin-bottom: 8px; }
-        .sub-card.best { border-right: 4px solid #1e9e5a; background: #f2fbf5; }
-        .sub-img { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid #eee; flex-shrink: 0; }
-        .sub-details { flex: 1; min-width: 0; }
-        .sub-title { font-size: 12px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; }
-        .sub-meta { display: flex; align-items: center; gap: 8px; }
-        .sub-store { font-weight: bold; font-size: 13px; color: #2c3e50; }
-        .sub-price { font-weight: bold; font-size: 14px; color: #1e9e5a; }
-        .sub-actions { display: flex; flex-direction: column; gap: 5px; }
-        .btn-visit { background: #007bff; color: white; text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: 11px; text-align: center; }
-        .btn-remove-sub { background: #ffeded; color: #d9534f; border: 1px solid #f5c6cb; padding: 3px 7px; border-radius: 6px; font-size: 11px; cursor: pointer; font-weight: bold; }
-        .mag-section { margin-top: 12px; background: #fff8e7; border: 1px dashed #d49b27; border-radius: 10px; padding: 10px; }
-        .mag-header { font-size: 13px; font-weight: bold; color: #9a6b0e; margin-bottom: 6px; }
-        .mag-item { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #f3e5c0; }
-        .mag-item:last-child { border-bottom: none; }
-        .btn-delete-all { width: 100%; padding: 9px; background: #dc3545; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        body { font-family: Tahoma, Arial, sans-serif; background-color: #f4f5f7; color: #1f2328; margin: 0; padding: 14px; }
+        .container { max-width: 520px; margin: auto; background: #ffffff; padding: 18px; border-radius: 10px; border: 1px solid #d0d7de; }
+        h1 { text-align: center; font-size: 20px; margin: 0 0 16px 0; color: #111; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+        .tab-btn { flex: 1; padding: 12px 8px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; background: #f6f8fa; color: #24292f; }
+        .tab-btn.active { background: #1f2328; color: #ffffff; border-color: #1f2328; }
+        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #8c959f; border-radius: 8px; box-sizing: border-box; font-size: 14px; direction: ltr; text-align: left; }
+        .action-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-primary { background: #0969da; color: #fff; }
+        .btn-secondary { background: #2da44e; color: #fff; }
+        .btn-disabled { background: #8c959f; cursor: not-allowed; }
+        .list-box { border-top: 1px solid #d0d7de; margin-top: 10px; padding-top: 10px; }
+        .item-row { padding: 10px; border: 1px solid #d8dee4; border-radius: 6px; margin-bottom: 8px; background: #fafbfc; font-size: 14px; line-height: 1.6; }
+        .item-header { font-weight: bold; color: #111; }
+        .item-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 13px; color: #57606a; }
+        .price-tag { font-weight: bold; color: #1a7f37; font-size: 14px; }
+        .del-btn { background: none; border: 1px solid #cf222e; color: #cf222e; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+        .link-open { color: #0969da; text-decoration: none; font-weight: bold; }
+        .offer-line { padding: 9px 10px; border-bottom: 1px solid #eaeef2; font-size: 14px; color: #1f2328; line-height: 1.5; }
+        .offer-line:last-child { border-bottom: none; }
+        .empty-msg { text-align: center; color: #6e7781; font-size: 13px; padding: 16px 0; }
     </style>
 </head>
 <body>
-
 <div class="container">
-    <h1>قائمة آدم 🎯</h1>
+    <h1>قائمة آدم</h1>
 
     <div class="tabs">
-        <button class="tab-btn active" id="tab-hunter" onclick="switchTab('hunter')">الصياد الذهبي</button>
-        <button class="tab-btn" id="tab-general" onclick="switchTab('general')">القائمة العامة</button>
+        <button class="tab-btn active" id="tab-track" onclick="switchTab('track')">مراقبة رابط منتج</button>
+        <button class="tab-btn" id="tab-local" onclick="switchTab('local')">عروض متاجر الحي (آخر 3 أيام)</button>
     </div>
 
-    <div id="section-hunter">
-        <input type="text" id="prod-name" placeholder="اكتب اسم المنتج (مثلاً: كفر مقاس 14، جلوتين القمح)">
-        <button class="btn-gold" onclick="addTarget()">إضافة منتج للفحص الفوري</button>
-        <button class="btn-green" id="scan-btn" onclick="runRadar()">تحديث وفحص الأسعار الآن 🔍</button>
-        <div id="targets-list"></div>
+    <!-- القسم الأول: مراقبة رابط منتج -->
+    <div id="sec-track">
+        <input type="url" id="link-input" placeholder="الصق رابط المنتج هنا (https://...)">
+        <button class="action-btn btn-primary" id="add-btn" onclick="addLink()">إضافة الرابط للمراقبة</button>
+        <button class="action-btn btn-secondary" id="scan-btn" onclick="runRadar()">فحص الأسعار الآن</button>
+        <div class="list-box" id="links-list"></div>
     </div>
 
-    <div id="section-general" style="display:none;">
-        <input type="text" id="item-title" placeholder="أضف غرضاً للقائمة العامة...">
-        <button class="btn-gold" onclick="addGeneralItem()">إضافة للقائمة</button>
-        <div id="general-list"></div>
+    <!-- القسم الثاني: عروض متاجر الحي -->
+    <div id="sec-local" style="display:none;">
+        <button class="action-btn btn-primary" id="fetch-local-btn" onclick="loadLocalOffers()">جلب عروض الحي الآن (فرصة / درب مارت / التوفير لاند)</button>
+        <div class="list-box" id="offers-list">
+            <div class="empty-msg">اضغط على الزر أعلاه لعرض القائمة النصية للعروض.</div>
+        </div>
     </div>
 </div>
+
 <script>
-    function switchTab(tab) {
-        document.getElementById('tab-hunter').classList.toggle('active', tab === 'hunter');
-        document.getElementById('tab-general').classList.toggle('active', tab === 'general');
-        document.getElementById('section-hunter').style.display = tab === 'hunter' ? 'block' : 'none';
-        document.getElementById('section-general').style.display = tab === 'general' ? 'block' : 'none';
-        if (tab === 'general') loadGeneralItems();
-    }
+function switchTab(tab) {
+    document.getElementById('tab-track').classList.toggle('active', tab === 'track');
+    document.getElementById('tab-local').classList.toggle('active', tab === 'local');
+    document.getElementById('sec-track').style.display = tab === 'track' ? 'block' : 'none';
+    document.getElementById('sec-local').style.display = tab === 'local' ? 'block' : 'none';
+}
 
-    async function addTarget() {
-        const name = document.getElementById('prod-name').value.trim();
-        if (!name) return alert("يرجى إدخال اسم المنتج");
-        await fetch('/add_target', {
+async function addLink() {
+    const input = document.getElementById('link-input');
+    const url = input.value.trim();
+    if (!url) return alert('يرجى لصق رابط المنتج أولاً');
+
+    const btn = document.getElementById('add-btn');
+    btn.disabled = true;
+    btn.classList.add('btn-disabled');
+    btn.innerText = 'جاري قراءة الرابط...';
+
+    try {
+        const res = await fetch('/add_link', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name })
+            body: JSON.stringify({ url })
         });
-        document.getElementById('prod-name').value = '';
-        await loadTargets();
-        runRadar();
-    }
-
-    async function runRadar() {
-        const btn = document.getElementById('scan-btn');
-        btn.disabled = true;
-        btn.innerText = "جاري جلب العروض والبطاقات... ⏳";
-        try {
-            const res = await fetch('/run_radar');
-            const data = await res.json();
-            alert(data.message);
-        } catch (e) {
-            alert("حدث خطأ أثناء الاتصال بالسيرفر");
+        const data = await res.json();
+        if (data.status === 'success') {
+            input.value = '';
+            loadLinks();
+        } else {
+            alert(data.message || 'حدث خطأ');
         }
+    } catch (e) {
+        alert('تعذر الاتصال بالسيرفر');
+    } finally {
         btn.disabled = false;
-        btn.innerText = "تحديث وفحص الأسعار الآن 🔍";
-        loadTargets();
+        btn.classList.remove('btn-disabled');
+        btn.innerText = 'إضافة الرابط للمراقبة';
     }
+}
 
-    async function removeSubOffer(targetId, sig) {
-        await fetch('/delete_sub_offer', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ target_id: targetId, sig: sig })
-        });
-        loadTargets();
+async function loadLinks() {
+    const res = await fetch('/get_links');
+    const items = await res.json();
+    const box = document.getElementById('links-list');
+    if (!items.length) {
+        box.innerHTML = '<div class="empty-msg">لا توجد روابط تحت المراقبة حالياً.</div>';
+        return;
     }
-
-    async function loadTargets() {
-        const res = await fetch('/get_targets');
-        const targets = await res.json();
-        const container = document.getElementById('targets-list');
-        container.innerHTML = '';
-
-        targets.forEach(t => {
-            const hasOffers = t.offers && t.offers.length > 0;
-            const badgeHtml = hasOffers ? `<span class="badge-hit">يراقب المختارة 🎯</span>` : `<span class="badge-wait">في وضع التربص...</span>`;
-
-            let offersHtml = '';
-            if (hasOffers) {
-                t.offers.forEach((off, idx) => {
-                    const imgTag = off.image ? `<img src="${off.image}" class="sub-img" alt="صورة">` : `<div class="sub-img" style="display:flex;align-items:center;justify-content:center;font-size:18px;">🛒</div>`;
-                    const safeSig = off.sig.replace(/'/g, "\\'");
-                    offersHtml += `
-                        <div class="sub-card ${idx === 0 ? 'best' : ''}">
-                            ${imgTag}
-                            <div class="sub-details">
-                                <div class="sub-title" title="${off.title}">${off.title}</div>
-                                <div class="sub-meta">
-                                    <span class="sub-store">${off.store}</span>
-                                    <span class="sub-price">${off.price} ر.س</span>
-                                </div>
-                            </div>
-                            <div class="sub-actions">
-                                <a href="${off.url}" target="_blank" class="btn-visit">المتجر</a>
-                                <button class="btn-remove-sub" onclick="removeSubOffer(${t.id}, '${safeSig}')">حذف ✖</button>
-                            </div>
-                        </div>
-                    `;
-                });
-            } else {
-                offersHtml = `<div style="font-size:13px; color:#888; margin:8px 0;">لا توجد بطاقات متبقية، اضغط على تحديث الفحص.</div>`;
-            }
-
-            let magsHtml = '';
-            if (t.magazines && t.magazines.length > 0) {
-                magsHtml = `<div class="mag-section"><div class="mag-header">📰 مجلات عروض الرفوف والروابط المباشرة:</div>`;
-                t.magazines.forEach(m => {
-                    magsHtml += `
-                        <div class="mag-item">
-                            <span><b>${m.store}:</b> ${m.title} (${m.price_text})</span>
-                            <a href="${m.url}" target="_blank" style="color:#007bff; text-decoration:none; font-weight:bold;">عرض</a>
-                        </div>
-                    `;
-                });
-                magsHtml += `</div>`;
-            }
-
-            container.innerHTML += `
-                <div class="card">
-                    <div class="card-header">
-                        <span class="product-title">${t.name}</span>
-                        ${badgeHtml}
-                    </div>
-                    <div class="target-info">
-                        الأرخص حالياً: <b>${t.current > 0 ? t.current + ' ريال' : 'لم يُحدد'}</b>
-                    </div>
-                    ${offersHtml}
-                    ${magsHtml}
-                    <button class="btn-delete-all" onclick="deleteTarget(${t.id})">حذف المنتج بالكامل (إيقاف المراقبة) 🗑️</button>
+    box.innerHTML = items.map(item => `
+        <div class="item-row">
+            <div class="item-header">[${item.store}] ${item.title}</div>
+            <div class="item-meta">
+                <span class="price-tag">${item.price > 0 ? item.price + ' ريال' : 'بانتظار قراءة السعر'}</span>
+                <div>
+                    <a href="${item.url}" target="_blank" class="link-open">فتح</a> |
+                    <button class="del-btn" onclick="deleteLink(${item.id})">حذف</button>
                 </div>
-            `;
-        });
-    }
+            </div>
+        </div>
+    `).join('');
+}
 
-    async function deleteTarget(id) {
-        await fetch(`/delete_target/${id}`, { method: 'DELETE' });
-        loadTargets();
-    }
+async function deleteLink(id) {
+    await fetch('/delete_link/' + id, { method: 'DELETE' });
+    loadLinks();
+}
 
-    async function loadGeneralItems() {
-        const res = await fetch('/get_items/عام');
-        const items = await res.json();
-        const container = document.getElementById('general-list');
-        container.innerHTML = items.map(i => `<div class="sub-card"><span style="flex:1">${i.title}</span><button class="btn-remove-sub" onclick="deleteGeneralItem(${i.id})">حذف</button></div>`).join('');
+async function runRadar() {
+    const btn = document.getElementById('scan-btn');
+    btn.disabled = true;
+    btn.classList.add('btn-disabled');
+    btn.innerText = 'جاري فحص الروابط...';
+    try {
+        const res = await fetch('/run_radar');
+        const data = await res.json();
+        alert(data.message);
+        loadLinks();
+    } catch (e) {
+        alert('تعذر الاتصال بالسيرفر');
+    } finally {
+        btn.disabled = false;
+        btn.classList.remove('btn-disabled');
+        btn.innerText = 'فحص الأسعار الآن';
     }
+}
 
-    async function addGeneralItem() {
-        const title = document.getElementById('item-title').value.trim();
-        if (!title) return;
-        await fetch('/add_item', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ category: 'عام', title })
-        });
-        document.getElementById('item-title').value = '';
-        loadGeneralItems();
+async function loadLocalOffers() {
+    const btn = document.getElementById('fetch-local-btn');
+    const box = document.getElementById('offers-list');
+    btn.disabled = true;
+    btn.classList.add('btn-disabled');
+    btn.innerText = 'جاري سحب العروض النصية...';
+    box.innerHTML = '<div class="empty-msg">جاري القراءة من متاجر الحي...</div>';
+
+    try {
+        const res = await fetch('/neighborhood_offers');
+        const data = await res.json();
+        if (!data.offers || !data.offers.length) {
+            box.innerHTML = '<div class="empty-msg">لم يتم العثور على عروض نصية متاحة حالياً.</div>';
+        } else {
+            box.innerHTML = data.offers.map(line => `<div class="offer-line">${line}</div>`).join('');
+        }
+    } catch (e) {
+        box.innerHTML = '<div class="empty-msg">حدث خطأ أثناء جلب العروض.</div>';
+    } finally {
+        btn.disabled = false;
+        btn.classList.remove('btn-disabled');
+        btn.innerText = 'تحديث عروض الحي الآن';
     }
+}
 
-    async function deleteGeneralItem(id) {
-        await fetch(`/delete_item/${id}`, { method: 'DELETE' });
-        loadGeneralItems();
-    }
-
-    loadTargets();
+loadLinks();
 </script>
-
 </body>
 </html>
