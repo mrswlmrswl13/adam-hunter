@@ -10,12 +10,12 @@ from flask import Flask, render_template, request, jsonify
 base_dir = os.getcwd()
 tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
-DB_PATH = os.path.join(base_dir, 'hunter_v8.db')
+DB_PATH = os.path.join(base_dir, 'hunter_v9.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951bf4ea6f5f26b0305d6f53a51a6a16ba45d522233733f87d6d759435850")
-SERP_ENDPOINT = "https://serpapi.com" + "/search.json"
-NTFY_ENDPOINT = "https://ntfy.sh" + "/" + NTFY_TOPIC
+SERP_API_URL = "https://" + "https://serpapi.com"
+NTFY_API_URL = "https://" + "ntfy.sh/" + NTFY_TOPIC
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
@@ -49,7 +49,7 @@ def send_ntfy_alert(title, message, url=""):
     if url:
         headers["Click"] = url
     try:
-        requests.post(NTFY_ENDPOINT, data=message.encode('utf-8'), headers=headers, timeout=5)
+        requests.post(NTFY_API_URL, data=message.encode('utf-8'), headers=headers, timeout=6)
     except Exception:
         pass
 
@@ -60,26 +60,6 @@ def clean_num(s):
     for ar, en in zip('٠١٢٣٤٥٦٧٨٩٫,', '0123456789..'):
         s = s.replace(ar, en)
     return s
-
-def resolve_url(raw_text):
-    m = re.search(r'(https?://[^\s]+)', raw_text)
-    if not m:
-        return ""
-    url = m.group(1).strip()
-    # فك اختصار روابط الجوال مثل amzn.eu أو a.co
-    if any(short in url.lower() for short in ['amzn.', 'a.co', 'bit.ly', 'tinyurl', 'salla.sa']):
-        try:
-            r = requests.head(url, headers=HEADERS, allow_redirects=True, timeout=8)
-            if r.url:
-                return r.url
-        except Exception:
-            try:
-                r = requests.get(url, headers=HEADERS, allow_redirects=True, timeout=8)
-                if r.url:
-                    return r.url
-            except Exception:
-                pass
-    return url
 
 def detect_store(url):
     u = url.lower()
@@ -95,34 +75,60 @@ def detect_store(url):
     except Exception:
         return 'متجر إلكتروني'
 
-def extract_search_query_from_url(url):
-    asin_m = re.search(r'/(?:dp|gp/product)/([A-Z0-9]{10})', url, re.I)
-    if asin_m:
-        return f"amazon.sa {asin_m.group(1)}"
-    parsed = urllib.parse.urlparse(url)
-    path_parts = [p for p in parsed.path.split('/') if p and len(p) > 2 and p.lower() not in ['dp', 'product', 'p', 'item', 'ar', 'en', 'sa', 'd']]
-    if path_parts:
-        slug = urllib.parse.unquote(path_parts[0]).replace('-', ' ').replace('_', ' ')
-        return f"{slug} {parsed.netloc}"
-    return url
+def extract_product_name_from_url(url):
+    decoded_url = urllib.parse.unquote(url)
+    parsed = urllib.parse.urlparse(decoded_url)
+    parts = [p for p in parsed.path.split('/') if p]
+    
+    ignore = {'dp', 'gp', 'product', 'p', 'item', 'ar', 'en', 'sa', 'd', 'ref', 's'}
+    candidates = []
+    for p in parts:
+        clean_p = re.sub(r'ref=.*', '', p).strip()
+        if clean_p.lower() in ignore:
+            continue
+        # تجاهل الأكواد القصيرة العشوائية مثل B08XYZ123
+        if re.match(r'^[A-Z0-9]{8,12}$', clean_p):
+            continue
+        words = clean_p.replace('-', ' ').replace('_', ' ').strip()
+        if len(words) >= 4:
+            candidates.append(words)
 
-def extract_link_info(raw_url):
-    url = resolve_url(raw_url)
+    if candidates:
+        # اختيار أطول جزء لأنه يمثل اسم المنتج الكامل في الرابط الطويل
+        best_name = max(candidates, key=len)
+        return best_name[:80]
+    return ""
+
+def extract_link_info(raw_input):
+    m_url = re.search(r'(https?://[^\s]+)', raw_input)
+    if not m_url:
+        return "", "", "متجر", 0.0
+    url = m_url.group(1).strip()
+
+    # فك الاختصار إن وجد
+    if any(s in url.lower() for s in ['amzn.', 'a.co', 'bit.ly', 'salla.sa']):
+        try:
+            r = requests.get(url, headers=HEADERS, allow_redirects=True, timeout=8)
+            if r.url:
+                url = r.url
+        except Exception:
+            pass
+
     store = detect_store(url)
-    title = ""
+    title = extract_product_name_from_url(url)
     price = 0.0
 
-    # المحاولة 1: قراءة مباشرة للمتاجر غير المحظورة
+    # المحاولة 1: قراءة مباشرة للمتاجر المفتوحة (غير أمازون ونون)
     if 'amazon' not in url.lower() and 'noon' not in url.lower():
         try:
-            r = requests.get(url, headers=HEADERS, timeout=10, allow_redirects=True)
+            r = requests.get(url, headers=HEADERS, timeout=10)
             if r.status_code == 200:
                 soup = BeautifulSoup(r.text, 'html.parser')
                 og_title = soup.find('meta', property='og:title')
                 if og_title and og_title.get('content'):
                     title = og_title['content'].strip()
-                for meta_prop in ['product:price:amount', 'og:price:amount']:
-                    m = soup.find('meta', property=meta_prop)
+                for prop in ['product:price:amount', 'og:price:amount']:
+                    m = soup.find('meta', property=prop)
                     if m and m.get('content'):
                         val = float(re.sub(r'[^\d.]', '', clean_num(m['content'])))
                         if val > 0:
@@ -131,39 +137,39 @@ def extract_link_info(raw_url):
         except Exception:
             pass
 
-    # المحاولة 2: استخراج السعر عبر SerpApi من جوجل السعودية
+    # المحاولة 2: جلب السعر من Google Shopping عبر SerpApi باستخدام اسم المنتج المستخرج
     if price == 0.0 and SERPAPI_KEY:
-        query = extract_search_query_from_url(url)
+        search_q = title if title else url
         try:
             params = {
-                "engine": "google",
-                "q": query,
+                "engine": "google_shopping",
+                "q": search_q,
                 "location": "Jeddah, Makkah Province, Saudi Arabia",
                 "google_domain": "google.com.sa",
                 "gl": "sa",
                 "hl": "ar",
                 "api_key": SERPAPI_KEY
             }
-            res = requests.get(SERP_ENDPOINT, params=params, timeout=15)
+            res = requests.get(SERP_API_URL, params=params, timeout=15)
             if res.status_code == 200:
                 data = res.json()
-                # فحص نتائج التسوق أو النتائج العضوية
-                all_items = data.get('shopping_results', []) + data.get('inline_shopping_results', []) + data.get('organic_results', [])
-                for item in all_items:
-                    if not title:
-                        title = item.get('title', '').split(':')[0].split('|')[0].strip()
-                    if item.get('extracted_price'):
-                        price = float(item['extracted_price'])
-                        break
-                    rich = json.dumps(item, ensure_ascii=False)
-                    m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ر\.س|ريال|SAR)', clean_num(rich))
-                    if not m:
-                        m = re.search(r'(?:ر\.س|ريال|SAR)\s*(\d+(?:\.\d{1,2})?)', clean_num(rich))
-                    if m:
-                        val = float(m.group(1))
-                        if val > 1.0:
-                            price = val
+                results = data.get('shopping_results', [])
+                # تفضيل النتيجة التي تطابق نفس المتجر
+                for item in results:
+                    source = str(item.get('source', '')).lower()
+                    if store in source or (store == 'أمازون' and 'amazon' in source) or (store == 'نون' and 'noon' in source):
+                        if item.get('extracted_price'):
+                            price = float(item['extracted_price'])
+                            if not title:
+                                title = item.get('title', '')
                             break
+                # إذا لم نجد تطابق المتجر، نأخذ أول سعر متاح
+                if price == 0.0 and results:
+                    first = results[0]
+                    if first.get('extracted_price'):
+                        price = float(first['extracted_price'])
+                    if not title:
+                        title = first.get('title', '')
         except Exception:
             pass
 
@@ -172,16 +178,37 @@ def extract_link_info(raw_url):
     return url, title[:85], store, round(price, 2)
 def fetch_neighborhood_offers():
     offers = []
+    tawfir_urls = [
+        "https://" + "https://altawfirland.com",
+        "https://" + "altawfirland.com"
+    ]
 
-    # 1. سحب تخفيضات التوفير لاند مباشرة من متجر سلة
-    for path in ["https://altawfirland.com", "https://altawfirland.com"]:
+    for target_url in tawfir_urls:
         try:
-            r = requests.get(path, headers=HEADERS, timeout=10)
-            if r.status_code == 200:
+            r = requests.get(target_url, headers=HEADERS, timeout=12)
+            if r.status_code != 200:
+                continue
+
+            # الطريقة 1: قراءة بيانات JSON المدمجة في متاجر سلة
+            json_blocks = re.findall(r'"name"\s*:\s*"([^"]{4,75})"\s*,\s*"[^"]*"\s*:\s*[^,]+,\s*"price"\s*:\s*(\d+(?:\.\d{1,2})?)', r.text)
+            for raw_name, raw_price in json_blocks:
+                try:
+                    name = bytes(raw_name, "utf-8").decode("unicode_escape")
+                except Exception:
+                    name = raw_name
+                name = clean_num(name).strip()
+                val = float(raw_price)
+                if val > 0 and not any(x in name.lower() for x in ['التوفير لاند', 'سلة', 'شحن', 'توصيل']):
+                    line = f"[التوفير لاند] {name} — {val} ريال"
+                    if line not in offers:
+                        offers.append(line)
+
+            # الطريقة 2: قراءة البطاقات النصية إن وجدت
+            if not offers:
                 soup = BeautifulSoup(r.text, 'html.parser')
                 for el in soup.find_all(['salla-product-card', 'div', 'article']):
                     txt = clean_num(el.get_text(" ", strip=True))
-                    if 10 < len(txt) < 150 and ('ريال' in txt or 'ر.س' in txt):
+                    if 8 < len(txt) < 130 and ('ريال' in txt or 'ر.س' in txt):
                         m = re.search(r'(.+?)\s+(\d+(?:\.\d{1,2})?)\s*(?:ر\.س|ريال)', txt)
                         if m:
                             name = re.sub(r'(عرضين لكل عميل|طازج اليوم|أضف إلى السلة|تخفيضات|\+)', '', m.group(1)).strip()
@@ -189,43 +216,13 @@ def fetch_neighborhood_offers():
                                 line = f"[التوفير لاند] {name} — {m.group(2)} ريال"
                                 if line not in offers:
                                     offers.append(line)
-                if offers:
-                    break
+
+            if offers:
+                break
         except Exception:
             continue
 
-    # 2. سحب عروض فرصة ودرب مارت عبر SerpApi بالمسار الصحيح
-    if SERPAPI_KEY:
-        queries = [
-            ('فرصة', '"متاجر فرصة" عروض ريال'),
-            ('درب مارت', '"درب مارت" عروض ريال')
-        ]
-        for store_name, q in queries:
-            try:
-                params = {
-                    "engine": "google",
-                    "q": q,
-                    "location": "Jeddah, Makkah Province, Saudi Arabia",
-                    "google_domain": "google.com.sa",
-                    "gl": "sa",
-                    "hl": "ar",
-                    "num": 10,
-                    "api_key": SERPAPI_KEY
-                }
-                res = requests.get(SERP_ENDPOINT, params=params, timeout=15)
-                if res.status_code == 200:
-                    data = res.json()
-                    for item in data.get('organic_results', []):
-                        raw = clean_num(f"{item.get('title', '')} — {item.get('snippet', '')}")
-                        clean_text = re.sub(r'(على سناب شات|Snapchat|Spotlight|منصة الأضواء|\.\.\.)', '', raw).strip()
-                        if 8 < len(clean_text) < 120:
-                            line = f"[{store_name}] {clean_text}"
-                            if line not in offers:
-                                offers.append(line)
-            except Exception:
-                continue
-
-    return offers[:40]
+    return offers[:45]
 
 @app.route('/')
 def index():
@@ -246,9 +243,12 @@ def add_link():
     data = request.json or {}
     raw_input = data.get('url', '').strip()
     if 'http' not in raw_input:
-        return jsonify({"status": "error", "message": "يرجى لصق رابط صحيح"})
+        return jsonify({"status": "error", "message": "يرجى لصق رابط صحيح يبدأ بـ http"})
 
     clean_url, title, store, price = extract_link_info(raw_input)
+    if not clean_url:
+        return jsonify({"status": "error", "message": "تعذر التعرف على الرابط"})
+
     conn = get_db()
     c = conn.cursor()
     try:
@@ -303,4 +303,3 @@ def neighborhood_offers():
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=port)
-
