@@ -10,7 +10,7 @@ from flask import Flask, render_template, request, jsonify
 base_dir = os.getcwd()
 tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
-DB_PATH = os.path.join(base_dir, 'hunter_v11.db')
+DB_PATH = os.path.join(base_dir, 'hunter_v12.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951bf4ea6f5f26b0305d6f53a51a6a16ba45d522233733f87d6d759435850")
@@ -79,7 +79,6 @@ def extract_product_name_from_url(url):
     decoded_url = urllib.parse.unquote(url)
     parsed = urllib.parse.urlparse(decoded_url)
     parts = [p for p in parsed.path.split('/') if p]
-    
     ignore = {'dp', 'gp', 'product', 'p', 'item', 'ar', 'en', 'sa', 'd', 'ref', 's'}
     candidates = []
     for p in parts:
@@ -91,10 +90,8 @@ def extract_product_name_from_url(url):
         words = clean_p.replace('-', ' ').replace('_', ' ').strip()
         if len(words) >= 4:
             candidates.append(words)
-
     if candidates:
-        best_name = max(candidates, key=len)
-        return best_name[:80]
+        return max(candidates, key=len)[:80]
     return ""
 
 def extract_link_info(raw_input):
@@ -115,14 +112,19 @@ def extract_link_info(raw_input):
     title = extract_product_name_from_url(url)
     price = 0.0
 
+    # المحاولة 1: قراءة الصفحة مباشرة (متاجر مثل نينجا، التوفير لاند، آيهيرب، إلخ)
     if 'amazon' not in url.lower() and 'noon' not in url.lower():
         try:
-            r = requests.get(url, headers=HEADERS, timeout=10)
+            r = requests.get(url, headers=HEADERS, timeout=12)
             if r.status_code == 200:
                 soup = BeautifulSoup(r.text, 'html.parser')
                 og_title = soup.find('meta', property='og:title')
                 if og_title and og_title.get('content'):
                     title = og_title['content'].strip()
+                elif soup.title and soup.title.string:
+                    title = soup.title.string.strip()
+
+                # 1أ: وسوم ميتا
                 for prop in ['product:price:amount', 'og:price:amount']:
                     m = soup.find('meta', property=prop)
                     if m and m.get('content'):
@@ -130,11 +132,31 @@ def extract_link_info(raw_input):
                         if val > 0:
                             price = val
                             break
+
+                # 1ب: بيانات JSON الداخلية في الصفحة (مهم لمتجر نينجا وسلة)
+                if price == 0.0:
+                    json_prices = re.findall(r'"(?:price|sale_price|final_price|amount)"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?', clean_num(r.text))
+                    for jp in json_prices:
+                        val = float(jp)
+                        if 0.5 < val < 10000:
+                            price = val
+                            break
+
+                # 1ج: البحث في نص الصفحة عن رقم بجانبه رمز الريال الجديد ⃁ أو كلمة ريال/ر.س/SAR
+                if price == 0.0:
+                    page_txt = clean_num(soup.get_text(" ", strip=True))
+                    m_cur = re.search(r'(?:⃁|ر\.س|ريال|SAR)\s*(\d+(?:\.\d{1,2})?)|(\d+(?:\.\d{1,2})?)\s*(?:⃁|ر\.س|ريال|SAR)', page_txt)
+                    if m_cur:
+                        raw_val = m_cur.group(1) or m_cur.group(2)
+                        val = float(raw_val)
+                        if val > 0.5:
+                            price = val
         except Exception:
             pass
 
+    # المحاولة 2: عبر SerpApi (لأمازون ونون أو كبديل)
     if price == 0.0 and SERPAPI_KEY:
-        search_q = title if title else url
+        search_q = title.split('|')[0].replace('اشتر', '').strip() if title else url
         try:
             params = {
                 "engine": "google_shopping",
@@ -151,7 +173,7 @@ def extract_link_info(raw_input):
                 results = data.get('shopping_results', [])
                 for item in results:
                     source = str(item.get('source', '')).lower()
-                    if store in source or (store == 'أمازون' and 'amazon' in source) or (store == 'نون' and 'noon' in source):
+                    if store in source or (store == 'أمازون' and 'amazon' in source) or (store == 'نون' and 'noon' in source) or (store == 'نينجا' and 'ninja' in source):
                         if item.get('extracted_price'):
                             price = float(item['extracted_price'])
                             if not title:
@@ -199,8 +221,8 @@ def fetch_neighborhood_offers():
                 soup = BeautifulSoup(r.text, 'html.parser')
                 for el in soup.find_all(['salla-product-card', 'div', 'article']):
                     txt = clean_num(el.get_text(" ", strip=True))
-                    if 8 < len(txt) < 130 and ('ريال' in txt or 'ر.س' in txt):
-                        m = re.search(r'(.+?)\s+(\d+(?:\.\d{1,2})?)\s*(?:ر\.س|ريال)', txt)
+                    if 8 < len(txt) < 130 and ('ريال' in txt or 'ر.س' in txt or '⃁' in txt):
+                        m = re.search(r'(.+?)\s+(\d+(?:\.\d{1,2})?)\s*(?:⃁|ر\.س|ريال)', txt)
                         if m:
                             name = re.sub(r'(عرضين لكل عميل|طازج اليوم|أضف إلى السلة|تخفيضات|\+)', '', m.group(1)).strip()
                             if 3 < len(name) < 60:
