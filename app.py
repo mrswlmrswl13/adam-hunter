@@ -10,12 +10,12 @@ from flask import Flask, render_template, request, jsonify
 base_dir = os.getcwd()
 tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
-DB_PATH = os.path.join(base_dir, 'hunter_v10.db')
+DB_PATH = os.path.join(base_dir, 'hunter_v11.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951bf4ea6f5f26b0305d6f53a51a6a16ba45d522233733f87d6d759435850")
-SERP_API_URL = "https://serpapi.com"
-NTFY_API_URL = "https://ntfy.sh"
+SERP_API_URL = urllib.parse.urljoin("https://serpapi.com", "search.json")
+NTFY_API_URL = urllib.parse.urljoin("https://ntfy.sh", NTFY_TOPIC)
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
@@ -172,7 +172,7 @@ def extract_link_info(raw_input):
 def fetch_neighborhood_offers():
     offers = []
     tawfir_urls = [
-        "https://altawfirland.com",
+        urllib.parse.urljoin("https://altawfirland.com", "offers"),
         "https://altawfirland.com"
     ]
 
