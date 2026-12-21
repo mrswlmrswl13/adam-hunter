@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 from flask import Flask, render_template, request, jsonify
 
 base_dir = os.getcwd()
-tpl_dir = os.path.join(base_dir, 'templates')
+tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
 DB_PATH = os.path.join(base_dir, 'hunter_v7.db')
 
@@ -79,7 +79,6 @@ def extract_link_info(url):
     title = ""
     price = 0.0
 
-    # المحاولة 1: قراءة الصفحة مباشرة
     try:
         r = requests.get(url, headers=HEADERS, timeout=12, allow_redirects=True)
         if r.status_code == 200:
@@ -90,7 +89,6 @@ def extract_link_info(url):
             elif soup.title and soup.title.string:
                 title = soup.title.string.strip()
 
-            # البحث عن السعر في وسوم البيانات المنظمة أو ميتا
             for meta_prop in ['product:price:amount', 'og:price:amount']:
                 m = soup.find('meta', property=meta_prop)
                 if m and m.get('content'):
@@ -115,7 +113,6 @@ def extract_link_info(url):
     except Exception:
         pass
 
-    # المحاولة 2: إذا حظر المتجر السيرفر، نستخدم SerpApi للبحث عن الرابط الدقيق
     if price == 0.0 and SERPAPI_KEY:
         try:
             params = {
@@ -148,7 +145,6 @@ def extract_link_info(url):
 def fetch_neighborhood_offers():
     offers = []
 
-    # 1. سحب تخفيضات التوفير لاند (منصة سلة)
     for tawfir_url in ["https://altawfirland.com", "https://altawfirland.com"]:
         try:
             r = requests.get(tawfir_url, headers=HEADERS, timeout=10)
@@ -170,7 +166,6 @@ def fetch_neighborhood_offers():
         except Exception:
             continue
 
-    # 2. سحب عروض منصة الأضواء (متاجر فرصة + درب مارت) لآخر 3 أيام
     snap_stores = [
         ("فرصة", "https://snapchat.com"),
         ("درب مارت", "https://snapchat.com"),
@@ -183,7 +178,6 @@ def fetch_neighborhood_offers():
                 soup = BeautifulSoup(r.text, 'html.parser')
                 next_data = soup.find('script', id='__NEXT_DATA__')
                 raw_text = next_data.string if next_data else r.text
-                # استخراج عناوين بطاقات الأضواء التي تحتوي على أسعار
                 titles = re.findall(r'"title"\s*:\s*"([^"]+)"', raw_text)
                 for t in titles:
                     try:
@@ -200,6 +194,7 @@ def fetch_neighborhood_offers():
             continue
 
     return offers[:45]
+
 @app.route('/')
 def index():
     return render_template('index.html')
