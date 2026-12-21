@@ -16,7 +16,7 @@ NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951bf4ea6f5f26b0305d6f53a51a6a16ba45d522233733f87d6d759435850")
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
     "Accept-Language": "ar-SA,ar;q=0.9,en-US;q=0.8,en;q=0.7"
 }
 
@@ -69,55 +69,52 @@ def detect_store(url):
     if 'ninja' in u or 'ananinja' in u: return 'نينجا'
     if 'othaim' in u: return 'العثيم'
     try:
-        domain = urllib.parse.urlparse(url).netloc.replace('www.', '')
-        return domain
+        return urllib.parse.urlparse(url).netloc.replace('www.', '')
     except Exception:
         return 'متجر إلكتروني'
+
+def extract_search_query_from_url(url):
+    asin_m = re.search(r'/(?:dp|gp/product)/([A-Z0-9]{10})', url, re.I)
+    if asin_m:
+        return f"site:amazon.sa {asin_m.group(1)}"
+    parsed = urllib.parse.urlparse(url)
+    path_parts = [p for p in parsed.path.split('/') if p and len(p) > 2 and p.lower() not in ['dp', 'product', 'p', 'item', 'ar', 'en', 'sa']]
+    if path_parts:
+        slug = urllib.parse.unquote(path_parts[0]).replace('-', ' ').replace('_', ' ')
+        return f"{slug} {parsed.netloc}"
+    return url
 
 def extract_link_info(url):
     store = detect_store(url)
     title = ""
     price = 0.0
 
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=12, allow_redirects=True)
-        if r.status_code == 200:
-            soup = BeautifulSoup(r.text, 'html.parser')
-            og_title = soup.find('meta', property='og:title')
-            if og_title and og_title.get('content'):
-                title = og_title['content'].strip()
-            elif soup.title and soup.title.string:
-                title = soup.title.string.strip()
-
-            for meta_prop in ['product:price:amount', 'og:price:amount']:
-                m = soup.find('meta', property=meta_prop)
-                if m and m.get('content'):
-                    val = float(re.sub(r'[^\d.]', '', clean_num(m['content'])))
-                    if val > 0:
-                        price = val
-                        break
-
-            if price == 0.0:
-                for script in soup.find_all('script', type='application/ld+json'):
-                    try:
-                        data = json.loads(script.string)
-                        text_blob = json.dumps(data)
-                        match = re.search(r'"price"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?', text_blob)
-                        if match:
-                            val = float(match.group(1))
-                            if val > 0:
-                                price = val
-                                break
-                    except Exception:
-                        continue
-    except Exception:
-        pass
+    if 'amazon' not in url.lower() and 'noon' not in url.lower():
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=10, allow_redirects=True)
+            if r.status_code == 200:
+                soup = BeautifulSoup(r.text, 'html.parser')
+                og_title = soup.find('meta', property='og:title')
+                if og_title and og_title.get('content'):
+                    title = og_title['content'].strip()
+                for meta_prop in ['product:price:amount', 'og:price:amount']:
+                    m = soup.find('meta', property=meta_prop)
+                    if m and m.get('content'):
+                        val = float(re.sub(r'[^\d.]', '', clean_num(m['content'])))
+                        if val > 0:
+                            price = val
+                            break
+        except Exception:
+            pass
 
     if price == 0.0 and SERPAPI_KEY:
+        query = extract_search_query_from_url(url)
         try:
             params = {
                 "engine": "google",
-                "q": url,
+                "q": query,
+                "location": "Jeddah, Makkah Province, Saudi Arabia",
+                "google_domain": "google.com.sa",
                 "gl": "sa",
                 "hl": "ar",
                 "api_key": SERPAPI_KEY
@@ -127,12 +124,14 @@ def extract_link_info(url):
                 data = res.json()
                 for item in data.get('organic_results', []):
                     if not title:
-                        title = item.get('title', '')
-                    rich = str(item.get('rich_snippet', '')) + " " + str(item.get('snippet', ''))
-                    m = re.search(r'(\d+(?:[.,]\d{1,2})?)\s*(?:ر\.س|ريال|SAR)', clean_num(rich))
+                        title = item.get('title', '').split(':')[0].split('|')[0].strip()
+                    rich = json.dumps(item, ensure_ascii=False)
+                    m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ر\.س|ريال|SAR)', clean_num(rich))
+                    if not m:
+                        m = re.search(r'(?:ر\.س|ريال|SAR)\s*(\d+(?:\.\d{1,2})?)', clean_num(rich))
                     if m:
                         val = float(m.group(1))
-                        if val > 0:
+                        if val > 1.0:
                             price = val
                             break
         except Exception:
@@ -141,59 +140,58 @@ def extract_link_info(url):
     if not title:
         title = f"منتج من {store}"
     return title[:85], store, round(price, 2)
-
 def fetch_neighborhood_offers():
     offers = []
 
-    for tawfir_url in ["https://altawfirland.com", "https://altawfirland.com"]:
+    for path in ["https://altawfirland.com", "https://altawfirland.com"]:
         try:
-            r = requests.get(tawfir_url, headers=HEADERS, timeout=10)
+            r = requests.get(path, headers=HEADERS, timeout=10)
             if r.status_code == 200:
                 soup = BeautifulSoup(r.text, 'html.parser')
-                for card in soup.find_all(['salla-product-card', 'div'], class_=re.compile(r'product|item', re.I)):
-                    txt = clean_num(card.get_text(" ", strip=True))
-                    price_m = re.search(r'(\d+(?:\.\d{1,2})?)\s*(?:ر\.س|ريال|SAR)', txt)
-                    if price_m:
-                        p_val = price_m.group(1)
-                        name_part = txt.split(price_m.group(0))[0]
-                        name_part = re.sub(r'(عرضين لكل عميل|طازج اليوم|أضف إلى السلة|\+)', '', name_part).strip()
-                        if 3 < len(name_part) < 70:
-                            line = f"[التوفير لاند] {name_part} — {p_val} ريال"
-                            if line not in offers:
-                                offers.append(line)
+                for el in soup.find_all(['salla-product-card', 'div', 'article']):
+                    txt = clean_num(el.get_text(" ", strip=True))
+                    if 10 < len(txt) < 140 and ('ريال' in txt or 'ر.س' in txt):
+                        m = re.search(r'(.+?)\s+(\d+(?:\.\d{1,2})?)\s*(?:ر\.س|ريال)', txt)
+                        if m:
+                            name = re.sub(r'(عرضين لكل عميل|طازج اليوم|أضف إلى السلة|تخفيضات|\+)', '', m.group(1)).strip()
+                            if 3 < len(name) < 60:
+                                line = f"[التوفير لاند] {name} — {m.group(2)} ريال"
+                                if line not in offers:
+                                    offers.append(line)
                 if offers:
                     break
         except Exception:
             continue
 
-    snap_stores = [
-        ("فرصة", "https://snapchat.com"),
-        ("درب مارت", "https://snapchat.com"),
-        ("درب مارت", "https://snapchat.com")
-    ]
-    for store_name, snap_url in snap_stores:
-        try:
-            r = requests.get(snap_url, headers=HEADERS, timeout=10)
-            if r.status_code == 200:
-                soup = BeautifulSoup(r.text, 'html.parser')
-                next_data = soup.find('script', id='__NEXT_DATA__')
-                raw_text = next_data.string if next_data else r.text
-                titles = re.findall(r'"title"\s*:\s*"([^"]+)"', raw_text)
-                for t in titles:
-                    try:
-                        decoded = bytes(t, "utf-8").decode("unicode_escape")
-                    except Exception:
-                        decoded = t
-                    cleaned = clean_num(decoded).strip()
-                    if re.search(r'\d+(?:\.\d{1,2})?', cleaned) and 4 < len(cleaned) < 85:
-                        if not any(x in cleaned.lower() for x in ['snapchat', 'http', 'spotlight', 'متاجر فرصة', 'درب مارت']):
-                            line = f"[{store_name}] {cleaned}"
+    if SERPAPI_KEY:
+        queries = [
+            ('فرصة', 'site:snapchat.com "متاجر فرصة" عروض'),
+            ('درب مارت', 'site:snapchat.com "درب مارت" عروض')
+        ]
+        for store_name, q in queries:
+            try:
+                params = {
+                    "engine": "google",
+                    "q": q,
+                    "gl": "sa",
+                    "hl": "ar",
+                    "num": 10,
+                    "api_key": SERPAPI_KEY
+                }
+                res = requests.get("https://serpapi.com", params=params, timeout=12)
+                if res.status_code == 200:
+                    data = res.json()
+                    for item in data.get('organic_results', []):
+                        raw = clean_num(f"{item.get('title', '')} {item.get('snippet', '')}")
+                        if re.search(r'\d+(?:\.\d{1,2})?\s*(?:ريال|ر\.س|كيلو|حبة|حبتين|كرتون)', raw):
+                            clean_text = re.sub(r'(على سناب شات|Snapchat|Spotlight|منصة الأضواء|\.\.\.)', '', raw).strip()
+                            line = f"[{store_name}] {clean_text[:95]}"
                             if line not in offers:
                                 offers.append(line)
-        except Exception:
-            continue
+            except Exception:
+                continue
 
-    return offers[:45]
+    return offers[:40]
 
 @app.route('/')
 def index():
