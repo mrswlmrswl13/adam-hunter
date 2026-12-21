@@ -10,12 +10,12 @@ from flask import Flask, render_template, request, jsonify
 base_dir = os.getcwd()
 tpl_dir = os.path.join(base_dir, 'templates', 'templates', 'templates')
 app = Flask(__name__, template_folder=tpl_dir)
-DB_PATH = os.path.join(base_dir, 'hunter_v9.db')
+DB_PATH = os.path.join(base_dir, 'hunter_v10.db')
 
 NTFY_TOPIC = "adam_hunter_9988_sa"
 SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "a1951bf4ea6f5f26b0305d6f53a51a6a16ba45d522233733f87d6d759435850")
-SERP_API_URL = "https://" + "https://serpapi.com"
-NTFY_API_URL = "https://" + "ntfy.sh/" + NTFY_TOPIC
+SERP_API_URL = "https://serpapi.com"
+NTFY_API_URL = "https://ntfy.sh"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
@@ -86,7 +86,6 @@ def extract_product_name_from_url(url):
         clean_p = re.sub(r'ref=.*', '', p).strip()
         if clean_p.lower() in ignore:
             continue
-        # تجاهل الأكواد القصيرة العشوائية مثل B08XYZ123
         if re.match(r'^[A-Z0-9]{8,12}$', clean_p):
             continue
         words = clean_p.replace('-', ' ').replace('_', ' ').strip()
@@ -94,7 +93,6 @@ def extract_product_name_from_url(url):
             candidates.append(words)
 
     if candidates:
-        # اختيار أطول جزء لأنه يمثل اسم المنتج الكامل في الرابط الطويل
         best_name = max(candidates, key=len)
         return best_name[:80]
     return ""
@@ -105,7 +103,6 @@ def extract_link_info(raw_input):
         return "", "", "متجر", 0.0
     url = m_url.group(1).strip()
 
-    # فك الاختصار إن وجد
     if any(s in url.lower() for s in ['amzn.', 'a.co', 'bit.ly', 'salla.sa']):
         try:
             r = requests.get(url, headers=HEADERS, allow_redirects=True, timeout=8)
@@ -118,7 +115,6 @@ def extract_link_info(raw_input):
     title = extract_product_name_from_url(url)
     price = 0.0
 
-    # المحاولة 1: قراءة مباشرة للمتاجر المفتوحة (غير أمازون ونون)
     if 'amazon' not in url.lower() and 'noon' not in url.lower():
         try:
             r = requests.get(url, headers=HEADERS, timeout=10)
@@ -137,7 +133,6 @@ def extract_link_info(raw_input):
         except Exception:
             pass
 
-    # المحاولة 2: جلب السعر من Google Shopping عبر SerpApi باستخدام اسم المنتج المستخرج
     if price == 0.0 and SERPAPI_KEY:
         search_q = title if title else url
         try:
@@ -154,7 +149,6 @@ def extract_link_info(raw_input):
             if res.status_code == 200:
                 data = res.json()
                 results = data.get('shopping_results', [])
-                # تفضيل النتيجة التي تطابق نفس المتجر
                 for item in results:
                     source = str(item.get('source', '')).lower()
                     if store in source or (store == 'أمازون' and 'amazon' in source) or (store == 'نون' and 'noon' in source):
@@ -163,7 +157,6 @@ def extract_link_info(raw_input):
                             if not title:
                                 title = item.get('title', '')
                             break
-                # إذا لم نجد تطابق المتجر، نأخذ أول سعر متاح
                 if price == 0.0 and results:
                     first = results[0]
                     if first.get('extracted_price'):
@@ -179,8 +172,8 @@ def extract_link_info(raw_input):
 def fetch_neighborhood_offers():
     offers = []
     tawfir_urls = [
-        "https://" + "https://altawfirland.com",
-        "https://" + "altawfirland.com"
+        "https://altawfirland.com",
+        "https://altawfirland.com"
     ]
 
     for target_url in tawfir_urls:
@@ -189,7 +182,6 @@ def fetch_neighborhood_offers():
             if r.status_code != 200:
                 continue
 
-            # الطريقة 1: قراءة بيانات JSON المدمجة في متاجر سلة
             json_blocks = re.findall(r'"name"\s*:\s*"([^"]{4,75})"\s*,\s*"[^"]*"\s*:\s*[^,]+,\s*"price"\s*:\s*(\d+(?:\.\d{1,2})?)', r.text)
             for raw_name, raw_price in json_blocks:
                 try:
@@ -203,7 +195,6 @@ def fetch_neighborhood_offers():
                     if line not in offers:
                         offers.append(line)
 
-            # الطريقة 2: قراءة البطاقات النصية إن وجدت
             if not offers:
                 soup = BeautifulSoup(r.text, 'html.parser')
                 for el in soup.find_all(['salla-product-card', 'div', 'article']):
