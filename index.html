@@ -90,6 +90,9 @@
     <option value="هيل">هيل</option>
     <option value="ستيفيا">ستيفيا</option>
     <option value="كاكاو">كاكاو</option>
+    <option value="بذور دوار الشمس">بذور دوار الشمس</option>
+    <option value="بذور السمسم الأسود">بذور السمسم الأسود</option>
+    <option value="بذور الفول السوداني">بذور الفول السوداني</option>
     <option value="تونة 185 جم">تونة 185 جم</option>
     <option value="تونة 160 جم">تونة 160 جم</option>
     <option value="دجاج فخوذ 450">دجاج فخوذ 450</option>
@@ -130,7 +133,6 @@
 <!-- التبويب 2: الوزن -->
 <div id="tab-weight" class="tab-content">
   <button class="settings-btn" onclick="toggleUpdateForm()">📝 تحديث الوزن والخصر</button>
-
   <div id="weightForm" class="settings-panel">
     <input type="number" id="weightInputModal" placeholder="الوزن (كجم) — مثال: 85.5" step="0.1">
     <input type="number" id="waistInputModal" placeholder="الخصر (سم) — مثال: 90" step="0.5">
@@ -158,7 +160,7 @@
 <div id="tab-deep" class="tab-content"><div class="empty-msg">🔬 تبويب الفحوصات المتقدمة (كل 3-5 سنوات)<br><small>سيتم إضافته لاحقاً</small></div></div>
 
 <script>
-const FIXED_HEIGHT_CM = 160; // الطول الثابت 160 سم
+const FIXED_HEIGHT_CM = 160;
 
 const DB = {
   "شوفان": { type: "weight", per100: { p: 13.2, c: 67.7, f: 6.5, sf: 1.2, na: 2, k: 379 } },
@@ -186,6 +188,12 @@ const DB = {
   "هيل": { type: "weight", per100: { p: 11, c: 68, f: 7, sf: 1, na: 18, k: 311 } },
   "ستيفيا": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
   "كاكاو": { type: "weight", per100: { p: 20, c: 58, f: 14, sf: 8, na: 20, k: 228 } },
+
+  // الأصناف الثلاثة الجديدة (من جدول البحث الذي أرسلته — لكل 100 جم)
+  "بذور دوار الشمس": { type: "weight", per100: { p: 9.8, c: 9.2, f: 23.7, sf: 2.8, na: 30, k: 274 } },
+  "بذور السمسم الأسود": { type: "weight", per100: { p: 17.5, c: 24.5, f: 49, sf: 7, na: 20, k: 573 } },
+  "بذور الفول السوداني": { type: "weight", per100: { p: 25, c: 18.5, f: 48.5, sf: 7, na: 15, k: 577 } },
+
   "تونة 185 جم": { type: "options", options: [
     { label: "بمحلول ملحي", p: 33, c: 0, f: 1.5, sf: 0.5, na: 480, k: 155 },
     { label: "بالزيت", p: 36, c: 0, f: 20, sf: 3.5, na: 470, k: 330 }
@@ -231,9 +239,18 @@ const select = document.getElementById('mainSelect');
 const inputArea = document.getElementById('inputArea');
 const body = document.getElementById('invoiceBody');
 
-let items = []; try { items = JSON.parse(localStorage.getItem('mealItemsV2') || '[]'); } catch(e) {}
-let weightLog = []; try { weightLog = JSON.parse(localStorage.getItem('weightLog') || '[]'); } catch(e) {}
-let mealsHistory = []; try { mealsHistory = JSON.parse(localStorage.getItem('mealsHistory') || '[]'); } catch(e) {}
+// مفاتيح التخزين ثابتة — لا تتغير أبداً — لحماية بياناتك عند التحديث
+const KEY_ITEMS = 'mealItemsV2';
+const KEY_WEIGHT = 'weightLog';
+const KEY_HISTORY = 'mealsHistory';
+
+let items = [];
+let weightLog = [];
+let mealsHistory = [];
+
+try { items = JSON.parse(localStorage.getItem(KEY_ITEMS) || '[]'); } catch(e) { items = []; }
+try { weightLog = JSON.parse(localStorage.getItem(KEY_WEIGHT) || '[]'); } catch(e) { weightLog = []; }
+try { mealsHistory = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]'); } catch(e) { mealsHistory = []; }
 
 function safeSet(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {}
@@ -298,7 +315,7 @@ function addFixedItem(name) {
 
 function addItem(name, p, c, f, sf, na, k) {
   items.push({ name, p: +(p||0).toFixed(1), c: +(c||0).toFixed(1), f: +(f||0).toFixed(1), sf: +(sf||0).toFixed(1), na: Math.round(na||0), k: Math.round(k||0) });
-  safeSet('mealItemsV2', items);
+  safeSet(KEY_ITEMS, items);
   select.value = '';
   inputArea.className = 'input-row';
   inputArea.innerHTML = '';
@@ -328,14 +345,14 @@ function renderMeals() {
 
 function removeItem(i) {
   items.splice(i, 1);
-  safeSet('mealItemsV2', items);
+  safeSet(KEY_ITEMS, items);
   renderMeals();
 }
 
 function clearAllMeals() {
   if (confirm('مسح كل أصناف الوجبة الحالية؟')) {
     items = [];
-    safeSet('mealItemsV2', items);
+    safeSet(KEY_ITEMS, items);
     renderMeals();
   }
 }
@@ -350,20 +367,19 @@ function saveCurrentMeal() {
     items: JSON.parse(JSON.stringify(items)),
     totals: { p: +totals.p.toFixed(1), c: +totals.c.toFixed(1), f: +totals.f.toFixed(1), sf: +totals.sf.toFixed(1), na: totals.na, k: Math.round(totals.k) }
   });
-  safeSet('mealsHistory', mealsHistory);
+  safeSet(KEY_HISTORY, mealsHistory);
   alert('✅ تم حفظ الوجبة في السجل');
   items = [];
-  safeSet('mealItemsV2', items);
+  safeSet(KEY_ITEMS, items);
   renderMeals();
 }
 
-// الضغط المطول للحذف في سجل الوجبات
 let pressTimer;
 function startPress(idx) {
   pressTimer = setTimeout(() => {
     if (confirm('هل تريد حذف هذه الوجبة نهائياً من السجل؟')) {
       mealsHistory.splice(idx, 1);
-      safeSet('mealsHistory', mealsHistory);
+      safeSet(KEY_HISTORY, mealsHistory);
       renderMealsHistory();
     }
   }, 800);
@@ -379,8 +395,7 @@ function toggleMealHistory() {
 }
 
 function renderMealsHistory() {
-  // إعادة القراءة من التخزين لضمان بقاء البيانات
-  try { mealsHistory = JSON.parse(localStorage.getItem('mealsHistory') || '[]'); } catch(e) {}
+  try { mealsHistory = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]'); } catch(e) {}
   const content = document.getElementById('mealsHistoryContent');
   if (mealsHistory.length === 0) {
     content.innerHTML = '<div class="empty-msg">لا توجد وجبات محفوظة بعد</div>';
@@ -416,7 +431,6 @@ function toggleMealDetails(idx) {
   if (el) el.classList.toggle('active');
 }
 
-// ================= الوزن (إصلاح كامل) =================
 function toggleUpdateForm() {
   const f = document.getElementById('weightForm');
   if (f.className.indexOf('active') !== -1) {
@@ -441,7 +455,7 @@ function saveWeightUpdate() {
   const now = new Date();
   const dateStr = now.toLocaleDateString('ar-EG') + ' - ' + now.toLocaleTimeString('ar-EG', {hour: '2-digit', minute: '2-digit'});
   weightLog.push({ date: dateStr, weight: w, waist: waist });
-  safeSet('weightLog', weightLog);
+  safeSet(KEY_WEIGHT, weightLog);
   closeUpdateForm();
   renderWeightLog();
   updateSummary();
@@ -449,7 +463,7 @@ function saveWeightUpdate() {
 }
 
 function renderWeightLog() {
-  try { weightLog = JSON.parse(localStorage.getItem('weightLog') || '[]'); } catch(e) {}
+  try { weightLog = JSON.parse(localStorage.getItem(KEY_WEIGHT) || '[]'); } catch(e) {}
   const content = document.getElementById('logContent');
   if (weightLog.length === 0) {
     content.innerHTML = '<div class="empty-msg">لا يوجد سجل بعد</div>';
@@ -463,12 +477,12 @@ function renderWeightLog() {
 function updateSummary() {
   const waistEl = document.getElementById('waistDisplay');
   const bmiEl = document.getElementById('bmiDisplay');
-  try { weightLog = JSON.parse(localStorage.getItem('weightLog') || '[]'); } catch(e) {}
+  try { weightLog = JSON.parse(localStorage.getItem(KEY_WEIGHT) || '[]'); } catch(e) {}
   if (weightLog.length === 0) { waistEl.textContent = '--'; bmiEl.textContent = '--'; return; }
   const last = weightLog[weightLog.length - 1];
   waistEl.textContent = last.waist || '--';
   if (last.weight) {
-    const hM = FIXED_HEIGHT_CM / 100; // 1.60
+    const hM = FIXED_HEIGHT_CM / 100;
     const bmi = last.weight / (hM * hM);
     bmiEl.textContent = bmi.toFixed(1);
   } else {
@@ -476,7 +490,6 @@ function updateSummary() {
   }
 }
 
-// تحميل البيانات المحفوظة عند فتح الصفحة
 renderMeals();
 renderWeightLog();
 updateSummary();
