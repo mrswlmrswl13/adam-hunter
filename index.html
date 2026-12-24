@@ -102,9 +102,10 @@
     <option value="قطع مشكلة 900">قطع مشكلة 900</option>
     <option value="لبن 170 جم">لبن 170 جم</option>
     <option value="زبادي يوناني ندى 160">زبادي يوناني ندى 160</option>
-    <option value="فول مدمس">فول مدمس</option>
-    <option value="بازيلا">بازيلا</option>
-    <option value="فاصوليا">فاصوليا</option>
+    <option value="فول مدمس (250 جم مصفى)">فول مدمس (250 جم مصفى)</option>
+    <option value="فاصوليا (250 جم مصفى)">فاصوليا (250 جم مصفى)</option>
+    <option value="بازيلا (250 جم مصفى)">بازيلا (250 جم مصفى)</option>
+    <option value="حمص (250 جم مصفى)">حمص (250 جم مصفى)</option>
     <option value="بيضة">بيضة</option>
     <option value="موفكول (كيس)">موفكول (كيس)</option>
   </select>
@@ -189,7 +190,7 @@ const DB = {
   "ستيفيا": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
   "كاكاو": { type: "weight", per100: { p: 20, c: 58, f: 14, sf: 8, na: 20, k: 228 } },
 
-  // الأصناف الثلاثة الجديدة (من جدول البحث الذي أرسلته — لكل 100 جم)
+  // البذور (لكل 100 جم — من جدول البحث)
   "بذور دوار الشمس": { type: "weight", per100: { p: 9.8, c: 9.2, f: 23.7, sf: 2.8, na: 30, k: 274 } },
   "بذور السمسم الأسود": { type: "weight", per100: { p: 17.5, c: 24.5, f: 49, sf: 7, na: 20, k: 573 } },
   "بذور الفول السوداني": { type: "weight", per100: { p: 25, c: 18.5, f: 48.5, sf: 7, na: 15, k: 577 } },
@@ -227,10 +228,14 @@ const DB = {
     { label: "قليل الدسم", p: 8, c: 11, f: 2, sf: 1, na: 119, k: 98 },
     { label: "كامل الدسم", p: 7, c: 11, f: 6, sf: 3, na: 115, k: 120 }
   ]},
+
+  // البقوليات المحلية — على أساس 250 جرام مصفاة بعد سكب الماء المنهمر
+  "فول مدمس (250 جم مصفى)": { type: "fixed", p: 16, c: 44, f: 0, sf: 0, na: 860, k: 240 },
+  "فاصوليا (250 جم مصفى)": { type: "fixed", p: 14, c: 46, f: 0.7, sf: 0.4, na: 720, k: 245 },
+  "بازيلا (250 جم مصفى)": { type: "fixed", p: 21, c: 42, f: 0.3, sf: 0.1, na: 40, k: 250 },
+  "حمص (250 جم مصفى)": { type: "fixed", p: 18, c: 35, f: 6, sf: 0.8, na: 600, k: 300 },
+
   "زبادي يوناني ندى 160": { type: "fixed", p: 16, c: 8, f: 0, sf: 0, na: 50, k: 96 },
-  "فول مدمس": { type: "fixed", p: 16, c: 44, f: 1, sf: 0.2, na: 860, k: 240 },
-  "بازيلا": { type: "fixed", p: 11, c: 31.5, f: 1, sf: 0.2, na: 625, k: 173 },
-  "فاصوليا": { type: "fixed", p: 13, c: 28.8, f: 1.1, sf: 0.2, na: 395, k: 177 },
   "بيضة": { type: "fixed", p: 6, c: 0.6, f: 5, sf: 1.6, na: 62, k: 70 },
   "موفكول (كيس)": { type: "fixed", p: 0, c: 0, f: 0, sf: 0, na: 187, k: 0 }
 };
@@ -239,7 +244,6 @@ const select = document.getElementById('mainSelect');
 const inputArea = document.getElementById('inputArea');
 const body = document.getElementById('invoiceBody');
 
-// مفاتيح التخزين ثابتة — لا تتغير أبداً — لحماية بياناتك عند التحديث
 const KEY_ITEMS = 'mealItemsV2';
 const KEY_WEIGHT = 'weightLog';
 const KEY_HISTORY = 'mealsHistory';
