@@ -176,12 +176,12 @@ const DB = {
   "دقيق البر (القمح الكامل)": { type: "weight", per100: { p: 12.4, c: 72.7, f: 1.6, sf: 0.25, na: 3, k: 351 } },
   "دقيق الدخن": { type: "weight", per100: { p: 12.8, c: 73, f: 3.3, sf: 0.6, na: 5, k: 373 } },
   "خبز مقرمش جاف (شعير ونخالة)": { type: "weight", per100: { p: 11.5, c: 65, f: 2.2, sf: 0.4, na: 525, k: 340 } },
-  "خبز خلاص": { type: "weight", per100: { p: 2, c: 57, f: 0, sf: 0, na: 0, k: 250 } },
-  "منا": { type: "weight", per100: { p: 16.5, c: 42.1, f: 31, sf: 3.3, na: 16, k: 486 } },
+  "تمر خلاص": { type: "weight", per100: { p: 2, c: 57, f: 0, sf: 0, na: 0, k: 250 } },
+  "شيا": { type: "weight", per100: { p: 16.5, c: 42.1, f: 31, sf: 3.3, na: 16, k: 486 } },
   "زيت سمسم": { type: "weight", per100: { p: 0, c: 0, f: 100, sf: 14, na: 0, k: 884 } },
-  "جلوين": { type: "weight", per100: { p: 80, c: 0, f: 0, sf: 0, na: 20, k: 320 } },
-  "حليب إبل قليل الدسم": { type: "weight", per100: { p: 22.3, c: 44.7, f: 2.7, sf: 1.7, na: 500, k: 373 } },
-  "حليب الماعز كامل الدسم": { type: "weight", per100: { p: 26, c: 39, f: 28.4, sf: 18, na: 500, k: 508 } },
+  "جلوتين": { type: "weight", per100: { p: 80, c: 0, f: 0, sf: 0, na: 20, k: 320 } },
+  "حليب إنلين قليل الدسم": { type: "weight", per100: { p: 22.3, c: 44.7, f: 2.7, sf: 1.7, na: 500, k: 373 } },
+  "حليب الخير كامل الدسم": { type: "weight", per100: { p: 26, c: 39, f: 28.4, sf: 18, na: 500, k: 508 } },
   "عدس مجروش ني": { type: "weight", per100: { p: 25, c: 60, f: 1.1, sf: 0.2, na: 6, k: 352 } },
   "كوسة": { type: "weight", per100: { p: 1.2, c: 3.1, f: 0.3, sf: 0.1, na: 8, k: 17 } },
   "باذنجان": { type: "weight", per100: { p: 1, c: 6, f: 0.2, sf: 0, na: 2, k: 25 } },
@@ -197,7 +197,7 @@ const DB = {
   "ليمون": { type: "weight", per100: { p: 1, c: 9, f: 0, sf: 0, na: 1, k: 30 } },
   "ثوم": { type: "weight", per100: { p: 6, c: 33, f: 0.5, sf: 0.1, na: 17, k: 140 } },
   "هيل": { type: "weight", per100: { p: 11, c: 68, f: 7, sf: 1, na: 18, k: 311 } },
-  "سيريا": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
+  "ستيفيا": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
   "كاكاو": { type: "weight", per100: { p: 20, c: 58, f: 14, sf: 8, na: 20, k: 228 } },
   "بذور دوار الشمس": { type: "weight", per100: { p: 19.8, c: 9.2, f: 23.7, sf: 2.6, na: 30, k: 274 } },
   "بذور السمسم الأسود": { type: "weight", per100: { p: 17.5, c: 23.4, f: 49, sf: 7, na: 20, k: 573 } },
@@ -210,15 +210,15 @@ const DB = {
     { label: "محلول ملحي", p: 28, c: 0, f: 1, sf: 0.3, na: 410, k: 132 },
     { label: "بالزيت", p: 30, c: 0, f: 17, sf: 3, na: 400, k: 277 }
   ]},
-  "دجاج شواية 450": { type: "options", options: [
+  "دجاج فخوذ 450": { type: "options", options: [
     { label: "بالجلد والعظم", p: 56.6, c: 0.9, f: 56.8, sf: 15.4, na: 277, k: 756 },
     { label: "بدون جلد", p: 48.3, c: 0, f: 9.6, sf: 2.5, na: 212, k: 293 }
   ]},
-  "دجاج شواية 550": { type: "options", options: [
+  "دجاج فخوذ 550": { type: "options", options: [
     { label: "بالجلد والعظم", p: 69.1, c: 1, f: 69.4, sf: 18.8, na: 339, k: 924 },
     { label: "بدون جلد", p: 59.1, c: 0, f: 11.8, sf: 3, na: 259, k: 358 }
   ]},
-  "دجاج شواية 650": { type: "options", options: [
+  "دجاج فخوذ 650": { type: "options", options: [
     { label: "بالجلد والعظم", p: 81.6, c: 1.2, f: 82.1, sf: 22.2, na: 400, k: 1092 },
     { label: "بدون جلد", p: 69.8, c: 0, f: 13.9, sf: 3.6, na: 306, k: 423 }
   ]},
@@ -241,7 +241,7 @@ const DB = {
   "حمص (250 جم مصفى)": { type: "fixed", p: 18, c: 35, f: 6, sf: 0.8, na: 600, k: 300 },
   "زبادي يوناني ندى 160": { type: "fixed", p: 16, c: 8, f: 0, sf: 0, na: 50, k: 96 },
   "بيضة": { type: "fixed", p: 6, c: 0.6, f: 5, sf: 1.6, na: 62, k: 70 },
-  "بركولي (كيس)": { type: "fixed", p: 0, c: 0, f: 0, sf: 0, na: 187, k: 0 }
+  "موفكيل (كيس)": { type: "fixed", p: 0, c: 0, f: 0, sf: 0, na: 187, k: 0 }
 };
 
 const select = document.getElementById('mainSelect');
