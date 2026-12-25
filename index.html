@@ -6,7 +6,7 @@
 <title>النظام الصحي المتكامل</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-  body { background: #f5f5f0; padding: 15px; max-width: 650px; margin: 0 auto; padding-bottom: 80px; user-select: none; -webkit-user-select: none; }
+  body { background: #f4f6f9; padding: 15px; max-width: 650px; margin: 0 auto; padding-bottom: 80px; user-select: none; -webkit-user-select: none; }
   h1 { text-align: center; margin-bottom: 15px; color: #2c3e50; font-size: 1.2em; }
   .tabs { display: flex; background: #2c3e50; border-radius: 8px; overflow: hidden; margin-bottom: 15px; }
   .tab-btn { flex: 1; padding: 10px 4px; background: none; color: #bdc3c7; border: none; font-size: 0.75em; cursor: pointer; text-align: center; border-bottom: 3px solid transparent; }
@@ -18,30 +18,32 @@
   .input-row { background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; border: 2px solid #27ae60; display: none; }
   .input-row.active { display: block; }
   .weight-input { width: 100%; padding: 12px; font-size: 1em; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 10px; }
-  .add-btn { width: 100%; padding: 12px; background: #27ae60; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
+  .add-btn { width: 100%; padding: 12px; background: #27ae60; color: white; border: none; border-radius: 6px; font-size: 1em; font-weight: bold; cursor: pointer; }
   .opt-btn { display: block; width: 100%; padding: 12px; margin-bottom: 8px; background: #ecf0f1; border: 1px solid #ccc; border-radius: 6px; text-align: right; cursor: pointer; font-size: 0.95em; }
   .settings-btn { width: 100%; padding: 12px; margin-bottom: 15px; background: #8e44ad; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
-  .settings-btn.blue { background: #2980b9; }
-  .settings-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #8e44ad; }
+  .activity-btn { width: 100%; padding: 12px; margin-bottom: 15px; background: #16a085; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
+  .settings-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #8e44ad; }
   .settings-panel.active { display: block; }
+  .activity-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #16a085; }
+  .activity-panel.active { display: block; }
   .settings-input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1em; }
-  .save-w-btn { width: 100%; padding: 12px; margin-bottom: 8px; background: #27ae60; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
-  .cancel-w-btn { width: 100%; padding: 10px; background: #95a5a6; color: white; border: none; border-radius: 8px; font-size: 0.9em; cursor: pointer; font-weight: bold; }
-  table { width: 100%; border-collapse: collapse; background: white; margin-top: 10px; border-radius: 8px; overflow: hidden; font-size: 0.75em; }
-  th { background: #2c3e50; color: white; padding: 6px 2px; font-size: 0.8em; }
+  .save-w-btn { width: 100%; padding: 12px; margin-bottom: 8px; background: #27ae60; color: white; border: none; border-radius: 6px; font-size: 1em; font-weight: bold; cursor: pointer; }
+  .cancel-w-btn { width: 100%; padding: 10px; background: #95a5a6; color: white; border: none; border-radius: 6px; font-size: 0.9em; cursor: pointer; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; background: white; margin-top: 10px; border-radius: 8px; overflow: hidden; font-size: 0.8em; }
+  th { background: #2c3e50; color: white; padding: 8px 2px; font-size: 0.8em; }
   td { padding: 6px 2px; border-bottom: 1px solid #eee; text-align: center; }
-  td.item-name { text-align: right; font-weight: bold; }
+  .item-name { text-align: right; font-weight: bold; }
   .del-btn { background: #e74c3c; color: white; border: none; border-radius: 4px; padding: 3px 6px; cursor: pointer; }
   .total-row { background: #f39c12 !important; font-weight: bold; font-size: 1.05em !important; }
-  .clear-btn { width: 100%; padding: 10px; margin-top: 10px; background: #e74c3c; color: white; border: none; border-radius: 8px; font-size: 0.9em; cursor: pointer; }
+  .clear-btn { width: 100%; padding: 10px; margin-top: 10px; background: #e74c3c; color: white; border: none; border-radius: 8px; font-size: 0.95em; cursor: pointer; }
   .save-meal-btn { width: 100%; padding: 12px; margin-top: 10px; background: #2980b9; color: white; border: none; border-radius: 8px; font-size: 0.95em; font-weight: bold; cursor: pointer; }
   .summary-bar { background: #2c3e50; color: white; padding: 10px 12px; border-radius: 8px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
   .summary-item { font-weight: bold; }
   .summary-item span { color: #f1c40f; }
-  .log-entry { padding: 10px; border-bottom: 1px solid #eee; font-size: 0.85em; display: flex; justify-content: space-between; background: white; border-radius: 5px; margin-bottom: 5px; }
+  .log-entry { background: white; padding: 12px; border-bottom: 1px solid #eee; font-size: 0.85em; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; margin-bottom: 6px; }
   .empty-msg { text-align: center; padding: 25px; color: #95a5a6; background: white; border-radius: 8px; }
   .meal-history-item { background: white; padding: 12px; border-radius: 8px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; }
-  .meal-history-header { display: flex; justify-content: space-between; font-weight: bold; color: #2c3e50; font-size: 0.9em; margin-bottom: 5px; }
+  .meal-history-header { display: flex; justify-content: space-between; font-weight: bold; color: #2c3e50; font-size: 0.9em; margin-bottom: 6px; }
   .meal-history-summary { font-size: 0.8em; color: #555; display: flex; justify-content: space-between; flex-wrap: wrap; }
   .meal-details { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ccc; font-size: 0.8em; }
   .meal-details.active { display: block; }
@@ -50,9 +52,7 @@
 </style>
 </head>
 <body>
-
 <h1>🩺 النظام الصحي المتكامل</h1>
-
 <div class="tabs">
   <button class="tab-btn active" onclick="switchTab('meals', this)">🍽️ الوجبات</button>
   <button class="tab-btn" onclick="switchTab('weight', this)">⚖️ الوزن</button>
@@ -69,12 +69,12 @@
     <option value="دقيق البر (القمح الكامل)">دقيق البر (القمح الكامل)</option>
     <option value="دقيق الدخن">دقيق الدخن</option>
     <option value="خبز مقرمش جاف (شعير ونخالة)">خبز مقرمش جاف (شعير ونخالة)</option>
-    <option value="تمر خلاص">تمر خلاص</option>
-    <option value="شيا">شيا</option>
+    <option value="خبز خلاص">خبز خلاص</option>
+    <option value="منا">منا</option>
     <option value="زيت سمسم">زيت سمسم</option>
-    <option value="جلوتين">جلوتين</option>
-    <option value="حليب أنلين قليل الدسم">حليب أنلين قليل الدسم</option>
-    <option value="حليب الخير كامل الدسم">حليب الخير كامل الدسم</option>
+    <option value="جلوين">جلوين</option>
+    <option value="حليب إبل قليل الدسم">حليب إبل قليل الدسم</option>
+    <option value="حليب الماعز كامل الدسم">حليب الماعز كامل الدسم</option>
     <option value="عدس مجروش ني">عدس مجروش ني</option>
     <option value="كوسة">كوسة</option>
     <option value="باذنجان">باذنجان</option>
@@ -90,16 +90,16 @@
     <option value="ليمون">ليمون</option>
     <option value="ثوم">ثوم</option>
     <option value="هيل">هيل</option>
-    <option value="ستيفيا">ستيفيا</option>
+    <option value="سيريا">سيريا</option>
     <option value="كاكاو">كاكاو</option>
     <option value="بذور دوار الشمس">بذور دوار الشمس</option>
     <option value="بذور السمسم الأسود">بذور السمسم الأسود</option>
     <option value="بذور الفول السوداني">بذور الفول السوداني</option>
     <option value="تونة 185">تونة 185</option>
     <option value="تونة 160">تونة 160</option>
-    <option value="دجاج فخوذ 450">دجاج فخوذ 450</option>
-    <option value="دجاج فخوذ 550">دجاج فخوذ 550</option>
-    <option value="دجاج فخوذ 650">دجاج فخوذ 650</option>
+    <option value="دجاج شواية 450">دجاج شواية 450</option>
+    <option value="دجاج شواية 550">دجاج شواية 550</option>
+    <option value="دجاج شواية 650">دجاج شواية 650</option>
     <option value="قطع مشكلة 800">قطع مشكلة 800</option>
     <option value="قطع مشكلة 900">قطع مشكلة 900</option>
     <option value="لبن 170">لبن 170</option>
@@ -109,30 +109,23 @@
     <option value="بازلاء (250 جم مصفى)">بازلاء (250 جم مصفى)</option>
     <option value="حمص (250 جم مصفى)">حمص (250 جم مصفى)</option>
     <option value="بيضة">بيضة</option>
-    <option value="موفكول (كيس)">موفكول (كيس)</option>
+    <option value="بركولي (كيس)">بركولي (كيس)</option>
   </select>
-
   <button class="confirm-btn" onclick="confirmSelectedItem()">✔️ تأكيد الصنف / عرض الكمية</button>
   <div id="inputArea" class="input-row"></div>
-
   <table>
     <thead>
-      <tr>
-        <th>الصنف</th><th>بروتين</th><th>كارب</th><th>دهون</th><th>مشبعة</th><th>صوديوم</th><th>سعرات</th><th></th>
-      </tr>
+      <tr><th>الصنف</th><th>بروتين</th><th>كارب</th><th>دهون</th><th>مشبعة</th><th>صوديوم</th><th>سعرات</th><th></th></tr>
     </thead>
     <tbody id="invoiceBody"></tbody>
   </table>
-
   <div class="summary-bar">
     <div class="summary-item">الخصر: <span id="waistDisplay">--</span> سم</div>
     <div class="summary-item">الكتلة (BMI): <span id="bmiDisplay">--</span></div>
   </div>
-
   <button class="save-meal-btn" onclick="saveCurrentMeal()">💾 حفظ الوجبة الحالية في السجل</button>
   <button class="clear-btn" onclick="clearAllMeals()">🗑️ مسح الوجبات الحالية</button>
 </div>
-
 <div id="tab-weight" class="tab-content">
   <button class="settings-btn" onclick="toggleUpdateForm()">📝 تحديث الوزن والخصر</button>
   <div id="weightForm" class="settings-panel">
@@ -142,25 +135,40 @@
     <button class="cancel-w-btn" onclick="closeUpdateForm()">❌ إلغاء</button>
   </div>
 
-  <button class="settings-btn blue" onclick="toggleMealHistory()">📋 سجل الوجبات</button>
+  <button class="activity-btn" onclick="toggleActivityForm()">🚶 تحديث الحركة</button>
+  <div id="activityForm" class="activity-panel">
+    <input type="number" id="stepsInputModal" class="settings-input" placeholder="عدد الخطوات (مثال: 6500)" step="1">
+    <input type="number" id="minsInputModal" class="settings-input" placeholder="دقائق المشي (مثال: 45)" step="1">
+    <button class="save-w-btn" onclick="saveActivityUpdate()">💾 حفظ الحركة</button>
+    <button class="cancel-w-btn" onclick="closeActivityForm()">❌ إلغاء</button>
+  </div>
+
+  <button class="settings-btn" style="background:#2980b9;" onclick="toggleMealHistory()">📋 سجل الوجبات</button>
+  <button class="activity-btn" style="background:#0e6251;" onclick="toggleActivityHistory()">👟 سجل الحركة</button>
 
   <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">📋 سجل الوزن والخصر</h3>
   <div id="logContent"></div>
 </div>
 
 <div id="tab-meals-history" class="tab-content">
-  <button class="settings-btn" onclick="switchToWeightTab()">⬅️ رجوع إلى الوزن</button>
+  <button class="settings-btn" style="background:#7f8c8d;" onclick="switchToWeightTab()">🔙 رجوع إلى الوزن</button>
   <h3 style="text-align:center; margin: 10px 0 5px; color: #2c3e50; font-size:1em;">📋 سجل الوجبات المحفوظة</h3>
   <div class="hint-text">💡 اضغط مطولاً على اليوم لحذف سجله بالكامل</div>
   <div id="mealsHistoryContent"></div>
 </div>
 
-<div id="tab-labs" class="tab-content"><div class="empty-msg">🩸 تبويب المختبرات <small>(كل 6 أشهر)</small> - سيتم إضافته لاحقاً</div></div>
-<div id="tab-doctor" class="tab-content"><div class="empty-msg">👨‍⚕️ تبويب زيارة الطبيب <small>(سنوياً)</small> - سيتم إضافته لاحقاً</div></div>
-<div id="tab-deep" class="tab-content"><div class="empty-msg">🔬 تبويب الفحوصات المتقدمة <small>(كل 3-5 سنوات)</small> - سيتم إضافته لاحقاً</div></div>
+<div id="tab-activity-history" class="tab-content">
+  <button class="settings-btn" style="background:#7f8c8d;" onclick="switchToWeightTab()">🔙 رجوع إلى الوزن</button>
+  <h3 style="text-align:center; margin: 10px 0 5px; color: #2c3e50; font-size:1em;">👟 سجل الحركة والمشي</h3>
+  <div id="activityHistoryContent"></div>
+</div>
+
+<div id="tab-labs" class="tab-content"><div class="empty-msg">🩸 سيتم إضافة لاحقاً - <small>(كل 6 أشهر)</small> تبويب المختبرات</div></div>
+<div id="tab-doctor" class="tab-content"><div class="empty-msg">👨‍⚕️ سيتم إضافة لاحقاً - <small>(سنوياً)</small> تبويب زيارة الطبيب</div></div>
+<div id="tab-deep" class="tab-content"><div class="empty-msg">🔬 سيتم إضافة لاحقاً - <small>(كل 3-5 سنوات)</small> تبويب الفحوصات المتقدمة</div></div>
+
 <script>
 const FIXED_HEIGHT_CM = 160;
-
 const DB = {
   "شوفان": { type: "weight", per100: { p: 13.2, c: 67.7, f: 6.5, sf: 1.2, na: 2, k: 379 } },
   "شعير": { type: "weight", per100: { p: 10.5, c: 74.5, f: 1.6, sf: 0.3, na: 5, k: 345 } },
@@ -168,12 +176,12 @@ const DB = {
   "دقيق البر (القمح الكامل)": { type: "weight", per100: { p: 12.4, c: 72.7, f: 1.6, sf: 0.25, na: 3, k: 351 } },
   "دقيق الدخن": { type: "weight", per100: { p: 12.8, c: 73, f: 3.3, sf: 0.6, na: 5, k: 373 } },
   "خبز مقرمش جاف (شعير ونخالة)": { type: "weight", per100: { p: 11.5, c: 65, f: 2.2, sf: 0.4, na: 525, k: 340 } },
-  "بر عادي": { type: "weight", per100: { p: 2, c: 57, f: 0, sf: 0, na: 0, k: 250 } },
-  "شيا": { type: "weight", per100: { p: 16.5, c: 42.1, f: 31, sf: 3.3, na: 16, k: 486 } },
+  "خبز خلاص": { type: "weight", per100: { p: 2, c: 57, f: 0, sf: 0, na: 0, k: 250 } },
+  "منا": { type: "weight", per100: { p: 16.5, c: 42.1, f: 31, sf: 3.3, na: 16, k: 486 } },
   "زيت سمسم": { type: "weight", per100: { p: 0, c: 0, f: 100, sf: 14, na: 0, k: 884 } },
-  "جلوتين": { type: "weight", per100: { p: 80, c: 0, f: 0, sf: 0, na: 20, k: 320 } },
-  "حليب أنلين قليل الدسم": { type: "weight", per100: { p: 22.3, c: 66.7, f: 2.7, sf: 1.7, na: 500, k: 373 } },
-  "حليب الخير كامل الدسم": { type: "weight", per100: { p: 24, c: 39, f: 28.4, sf: 18, na: 500, k: 508 } },
+  "جلوين": { type: "weight", per100: { p: 80, c: 0, f: 0, sf: 0, na: 20, k: 320 } },
+  "حليب إبل قليل الدسم": { type: "weight", per100: { p: 22.3, c: 44.7, f: 2.7, sf: 1.7, na: 500, k: 373 } },
+  "حليب الماعز كامل الدسم": { type: "weight", per100: { p: 26, c: 39, f: 28.4, sf: 18, na: 500, k: 508 } },
   "عدس مجروش ني": { type: "weight", per100: { p: 25, c: 60, f: 1.1, sf: 0.2, na: 6, k: 352 } },
   "كوسة": { type: "weight", per100: { p: 1.2, c: 3.1, f: 0.3, sf: 0.1, na: 8, k: 17 } },
   "باذنجان": { type: "weight", per100: { p: 1, c: 6, f: 0.2, sf: 0, na: 2, k: 25 } },
@@ -187,12 +195,12 @@ const DB = {
   "شاي أسود مطحون": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
   "ملح": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 40000, k: 0 } },
   "ليمون": { type: "weight", per100: { p: 1, c: 9, f: 0, sf: 0, na: 1, k: 30 } },
-  "ثوم": { type: "weight", per100: { p: 6, c: 33, f: 0.5, sf: 0.1, na: 17, k: 149 } },
+  "ثوم": { type: "weight", per100: { p: 6, c: 33, f: 0.5, sf: 0.1, na: 17, k: 140 } },
   "هيل": { type: "weight", per100: { p: 11, c: 68, f: 7, sf: 1, na: 18, k: 311 } },
-  "ستيفيا": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
+  "سيريا": { type: "weight", per100: { p: 0, c: 0, f: 0, sf: 0, na: 0, k: 0 } },
   "كاكاو": { type: "weight", per100: { p: 20, c: 58, f: 14, sf: 8, na: 20, k: 228 } },
-  "بذور دوار الشمس": { type: "weight", per100: { p: 9.8, c: 9.2, f: 23.7, sf: 2.6, na: 30, k: 274 } },
-  "بذور السمسم الأسود": { type: "weight", per100: { p: 17.5, c: 24.6, f: 49, sf: 7, na: 20, k: 573 } },
+  "بذور دوار الشمس": { type: "weight", per100: { p: 19.8, c: 9.2, f: 23.7, sf: 2.6, na: 30, k: 274 } },
+  "بذور السمسم الأسود": { type: "weight", per100: { p: 17.5, c: 23.4, f: 49, sf: 7, na: 20, k: 573 } },
   "بذور الفول السوداني": { type: "weight", per100: { p: 25, c: 16.5, f: 48.5, sf: 7, na: 15, k: 577 } },
   "تونة 185": { type: "options", options: [
     { label: "محلول ملحي", p: 33, c: 0, f: 1.5, sf: 0.5, na: 480, k: 155 },
@@ -202,15 +210,15 @@ const DB = {
     { label: "محلول ملحي", p: 28, c: 0, f: 1, sf: 0.3, na: 410, k: 132 },
     { label: "بالزيت", p: 30, c: 0, f: 17, sf: 3, na: 400, k: 277 }
   ]},
-  "دجاج فخوذ 450": { type: "options", options: [
+  "دجاج شواية 450": { type: "options", options: [
     { label: "بالجلد والعظم", p: 56.6, c: 0.9, f: 56.8, sf: 15.4, na: 277, k: 756 },
     { label: "بدون جلد", p: 48.3, c: 0, f: 9.6, sf: 2.5, na: 212, k: 293 }
   ]},
-  "دجاج فخوذ 550": { type: "options", options: [
+  "دجاج شواية 550": { type: "options", options: [
     { label: "بالجلد والعظم", p: 69.1, c: 1, f: 69.4, sf: 18.8, na: 339, k: 924 },
     { label: "بدون جلد", p: 59.1, c: 0, f: 11.8, sf: 3, na: 259, k: 358 }
   ]},
-  "دجاج فخوذ 650": { type: "options", options: [
+  "دجاج شواية 650": { type: "options", options: [
     { label: "بالجلد والعظم", p: 81.6, c: 1.2, f: 82.1, sf: 22.2, na: 400, k: 1092 },
     { label: "بدون جلد", p: 69.8, c: 0, f: 13.9, sf: 3.6, na: 306, k: 423 }
   ]},
@@ -233,8 +241,9 @@ const DB = {
   "حمص (250 جم مصفى)": { type: "fixed", p: 18, c: 35, f: 6, sf: 0.8, na: 600, k: 300 },
   "زبادي يوناني ندى 160": { type: "fixed", p: 16, c: 8, f: 0, sf: 0, na: 50, k: 96 },
   "بيضة": { type: "fixed", p: 6, c: 0.6, f: 5, sf: 1.6, na: 62, k: 70 },
-  "موفكول (كيس)": { type: "fixed", p: 0, c: 0, f: 0, sf: 0, na: 187, k: 0 }
+  "بركولي (كيس)": { type: "fixed", p: 0, c: 0, f: 0, sf: 0, na: 187, k: 0 }
 };
+
 const select = document.getElementById('mainSelect');
 const inputArea = document.getElementById('inputArea');
 const body = document.getElementById('invoiceBody');
@@ -242,14 +251,17 @@ const body = document.getElementById('invoiceBody');
 const KEY_ITEMS = 'mealItemsV2';
 const KEY_WEIGHT = 'weightLog';
 const KEY_HISTORY = 'mealsHistory';
+const KEY_ACTIVITY = 'activityLog';
 
 let items = [];
 let weightLog = [];
 let mealsHistory = [];
+let activityLog = [];
 
 try { items = JSON.parse(localStorage.getItem(KEY_ITEMS) || '[]'); } catch(e) { items = []; }
 try { weightLog = JSON.parse(localStorage.getItem(KEY_WEIGHT) || '[]'); } catch(e) { weightLog = []; }
 try { mealsHistory = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]'); } catch(e) { mealsHistory = []; }
+try { activityLog = JSON.parse(localStorage.getItem(KEY_ACTIVITY) || '[]'); } catch(e) { activityLog = []; }
 
 function safeSet(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {}
@@ -281,7 +293,7 @@ function confirmSelectedItem() {
   if (item.type === 'weight') {
     inputArea.innerHTML = `
       <div style="font-weight:bold; margin-bottom:8px;">${name} - أدخل الوزن (جرام):</div>
-      <input type="number" id="weightInput" class="weight-input" placeholder="مثال: 50">
+      <input type="number" id="weightInput" class="weight-input" placeholder="50" min="1">
       <button class="add-btn" onclick="addWeightItem('${name}')">إضافة</button>
     `;
   } else if (item.type === 'options') {
@@ -294,10 +306,9 @@ function confirmSelectedItem() {
     inputArea.innerHTML = `<button class="add-btn" onclick="addFixedItem('${name}')">إضافة ${name}</button>`;
   }
 }
-
 function addWeightItem(name) {
   const w = parseFloat(document.getElementById('weightInput').value);
-  if (!w || w <= 0) { alert('الرجاء إدخال وزن صحيح'); return; }
+  if (!w || w <= 0) { alert('أدخل وزن صحيح'); return; }
   const p = DB[name].per100;
   addItem(`${name} (${w} جم)`, p.p*w/100, p.c*w/100, p.f*w/100, p.sf*w/100, p.na*w/100, p.k*w/100);
 }
@@ -325,18 +336,18 @@ function renderMeals() {
   body.innerHTML = '';
   if (items.length === 0) {
     body.innerHTML = '<tr><td colspan="8" style="padding:20px; color:#999;">لا توجد أصناف بعد</td></tr>';
-  } else {
-    items.forEach((it, i) => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td class="item-name">${it.name}</td><td>${it.p}</td><td>${it.c}</td><td>${it.f}</td><td>${it.sf}</td><td>${it.na}</td><td>${it.k}</td><td><button class="del-btn" onclick="removeItem(${i})">X</button></td>`;
-      body.appendChild(tr);
-    });
-    const t = items.reduce((a, b) => ({ p: a.p+b.p, c: a.c+b.c, f: a.f+b.f, sf: a.sf+b.sf, na: a.na+b.na, k: a.k+b.k }), {p:0,c:0,f:0,sf:0,na:0,k:0});
-    const trT = document.createElement('tr');
-    trT.className = 'total-row';
-    trT.innerHTML = `<td>المجموع</td><td>${t.p.toFixed(1)}</td><td>${t.c.toFixed(1)}</td><td>${t.f.toFixed(1)}</td><td>${t.sf.toFixed(1)}</td><td>${t.na}</td><td>${Math.round(t.k)}</td><td></td>`;
-    body.appendChild(trT);
+    return;
   }
+  items.forEach((it, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="item-name">${it.name}</td><td>${it.p}</td><td>${it.c}</td><td>${it.f}</td><td>${it.sf}</td><td>${it.na}</td><td>${it.k}</td><td><button class="del-btn" onclick="removeItem(${i})">X</button></td>`;
+    body.appendChild(tr);
+  });
+  const t = items.reduce((a, b) => ({ p: a.p+b.p, c: a.c+b.c, f: a.f+b.f, sf: a.sf+b.sf, na: a.na+b.na, k: a.k+b.k }), {p:0,c:0,f:0,sf:0,na:0,k:0});
+  const trT = document.createElement('tr');
+  trT.className = 'total-row';
+  trT.innerHTML = `<td>المجموع</td><td>${t.p.toFixed(1)}</td><td>${t.c.toFixed(1)}</td><td>${t.f.toFixed(1)}</td><td>${t.sf.toFixed(1)}</td><td>${t.na}</td><td>${Math.round(t.k)}</td><td></td>`;
+  body.appendChild(trT);
   updateSummary();
 }
 
@@ -355,7 +366,7 @@ function clearAllMeals() {
 }
 
 function saveCurrentMeal() {
-  if (items.length === 0) { alert('لا توجد أصناف لحفظها!'); return; }
+  if (items.length === 0) { alert('الجدول فارغ، لا يوجد ما يُحفظ!'); return; }
   const now = new Date();
   const dateStr = now.toLocaleDateString('ar-EG') + ' - ' + now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
   const totals = items.reduce((a, b) => ({ p: a.p+b.p, c: a.c+b.c, f: a.f+b.f, sf: a.sf+b.sf, na: a.na+b.na, k: a.k+b.k }), {p:0,c:0,f:0,sf:0,na:0,k:0});
@@ -365,13 +376,13 @@ function saveCurrentMeal() {
     totals: { p: +totals.p.toFixed(1), c: +totals.c.toFixed(1), f: +totals.f.toFixed(1), sf: +totals.sf.toFixed(1), na: totals.na, k: Math.round(totals.k) }
   });
   safeSet(KEY_HISTORY, mealsHistory);
-  alert('✅ تم حفظ الوجبة في السجل');
+  alert('✅ تم حفظ الوجبة في السجل!');
   items = [];
   safeSet(KEY_ITEMS, items);
   renderMeals();
 }
-let groupedHistory = [];
 
+let groupedHistory = [];
 function renderMealsHistory() {
   try { mealsHistory = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]'); } catch(e) {}
   const content = document.getElementById('mealsHistoryContent');
@@ -410,23 +421,23 @@ function renderMealsHistory() {
 
   content.innerHTML = groupedHistory.map((g, gIdx) => {
     const detailsHtml = g.entries.map(entry => {
-      const timeHeader = entry.time
-        ? `<div style="font-size:0.78em; color:#2980b9; font-weight:bold; margin-top:6px; margin-bottom:2px;">🕒 ${entry.time}</div>`
+      const timeHeader = entry.time 
+        ? `<div style="font-size:0.78em; color:#2980b9; font-weight:bold; margin-top:6px; margin-bottom:2px;">🕒 ${entry.time}</div>` 
         : '';
-      const itemsRows = entry.items.map(it =>
+      const itemsRows = entry.items.map(it => 
         `<div class="meal-detail-row"><span>${it.name}</span><span>${it.k} سعرة | ${it.p} ب</span></div>`
       ).join('');
       return timeHeader + itemsRows;
     }).join('');
 
     return `
-      <div class="meal-history-item"
+      <div class="meal-history-item" 
            onmousedown="startPress(${gIdx})" onmouseup="cancelPress()" onmouseleave="cancelPress()"
            ontouchstart="startPress(${gIdx})" ontouchend="cancelPress()" ontouchmove="cancelPress()"
            onclick="toggleMealDetails(${gIdx})">
         <div class="meal-history-header">
           <span>📅 ${g.date}</span>
-          <span>${Math.round(g.totals.k)} سعرة</span>
+          <span>🔥 ${Math.round(g.totals.k)} سعرة</span>
         </div>
         <div class="meal-history-summary">
           <span>بروتين: ${g.totals.p.toFixed(1)}</span>
@@ -444,7 +455,7 @@ function renderMealsHistory() {
 let pressTimer;
 function startPress(gIdx) {
   pressTimer = setTimeout(() => {
-    if (confirm('هل تريد حذف سجل هذا اليوم نهائياً من السجل؟')) {
+    if (confirm("هل تريد حذف سجل هذا اليوم نهائياً من السجل؟")) {
       try { mealsHistory = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]'); } catch(e) {}
       const toDelete = groupedHistory[gIdx].indices;
       mealsHistory = mealsHistory.filter((_, idx) => !toDelete.includes(idx));
@@ -474,6 +485,7 @@ function toggleUpdateForm() {
   if (f.className.indexOf('active') !== -1) {
     f.classList.remove('active');
   } else {
+    closeActivityForm();
     document.getElementById('weightInputModal').value = '';
     document.getElementById('waistInputModal').value = '';
     f.classList.add('active');
@@ -497,7 +509,55 @@ function saveWeightUpdate() {
   closeUpdateForm();
   renderWeightLog();
   updateSummary();
-  alert('✅ تم حفظ القياس وتحديث المؤشرات');
+  alert('تم حفظ القياس وتحديث المؤشرات!');
+}
+
+function toggleActivityForm() {
+  const f = document.getElementById('activityForm');
+  if (f.className.indexOf('active') !== -1) {
+    f.classList.remove('active');
+  } else {
+    closeUpdateForm();
+    document.getElementById('stepsInputModal').value = '';
+    document.getElementById('minsInputModal').value = '';
+    f.classList.add('active');
+  }
+}
+
+function closeActivityForm() {
+  document.getElementById('activityForm').classList.remove('active');
+}
+
+function saveActivityUpdate() {
+  const sVal = document.getElementById('stepsInputModal').value;
+  const mVal = document.getElementById('minsInputModal').value;
+  const steps = sVal ? parseInt(sVal) : null;
+  const mins = mVal ? parseInt(mVal) : null;
+  if (!steps && !mins) { alert('أدخل عدد الخطوات أو دقائق المشي على الأقل'); return; }
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('ar-EG') + ' - ' + now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  activityLog.push({ date: dateStr, steps: steps, mins: mins });
+  safeSet(KEY_ACTIVITY, activityLog);
+  closeActivityForm();
+  alert('✅ تم حفظ الحركة في السجل!');
+}
+
+function toggleActivityHistory() {
+  switchTab('activity-history', null);
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  renderActivityHistory();
+}
+
+function renderActivityHistory() {
+  try { activityLog = JSON.parse(localStorage.getItem(KEY_ACTIVITY) || '[]'); } catch(e) {}
+  const content = document.getElementById('activityHistoryContent');
+  if (activityLog.length === 0) {
+    content.innerHTML = '<div class="empty-msg">لا يوجد سجل حركة بعد</div>';
+    return;
+  }
+  content.innerHTML = activityLog.slice().reverse().map(e =>
+    `<div class="log-entry"><span>📅 ${e.date}</span><span>الخطوات: <b>${e.steps ?? '--'}</b> | المشي: <b>${e.mins ?? '--'}</b> د</span></div>`
+  ).join('');
 }
 
 function renderWeightLog() {
@@ -508,7 +568,7 @@ function renderWeightLog() {
     return;
   }
   content.innerHTML = weightLog.slice().reverse().map(e =>
-    `<div class="log-entry"><span>📅 ${e.date}</span><span>الوزن: <b>${e.weight || '--'}</b> | الخصر: <b>${e.waist || '--'}</b></span></div>`
+    `<div class="log-entry"><span>📅 ${e.date}</span><span>الوزن: <b>${e.weight ?? '--'}</b> | الخصر: <b>${e.waist ?? '--'}</b></span></div>`
   ).join('');
 }
 
