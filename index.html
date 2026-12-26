@@ -23,12 +23,15 @@
   .settings-btn { width: 100%; padding: 12px; margin-bottom: 15px; background: #8e44ad; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
   .activity-btn { width: 100%; padding: 12px; margin-bottom: 15px; background: #16a085; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
   .constipation-btn { width: 100%; padding: 12px; margin-bottom: 15px; background: #d35400; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
+  .symptom-btn { width: 100%; padding: 12px; margin-bottom: 15px; background: #c0392b; color: white; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
   .settings-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #8e44ad; }
   .settings-panel.active { display: block; }
   .activity-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #16a085; }
   .activity-panel.active { display: block; }
   .constipation-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #d35400; }
   .constipation-panel.active { display: block; }
+  .symptom-panel { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border: 2px solid #c0392b; }
+  .symptom-panel.active { display: block; }
   .settings-input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1em; }
   .save-w-btn { width: 100%; padding: 12px; margin-bottom: 8px; background: #27ae60; color: white; border: none; border-radius: 6px; font-size: 1em; font-weight: bold; cursor: pointer; }
   .cancel-w-btn { width: 100%; padding: 10px; background: #95a5a6; color: white; border: none; border-radius: 6px; font-size: 0.9em; cursor: pointer; font-weight: bold; }
@@ -171,6 +174,49 @@
     <button class="cancel-w-btn" onclick="closeConstipationForm()">❌ إلغاء</button>
   </div>
 
+  <button class="symptom-btn" onclick="toggleSymptomPanel()">🩺 الأعراض</button>
+  <div id="symptomPanel" class="symptom-panel">
+    <button class="settings-btn" style="background:#c0392b;" onclick="toggleSymptomForm()">📝 سجل الأعراض المزمنة / المفاجئة</button>
+    <div id="symptomForm" class="settings-panel" style="border-color:#c0392b;">
+      <input type="text" id="symptomName" class="settings-input" placeholder="اسم العرض (مثال: دوخة، ألم، تعب)">
+      <input type="text" id="symptomPlace" class="settings-input" placeholder="المكان (مثال: الرأس، الصدر، البطن)">
+      <label style="font-size:0.85em; color:#555;">تاريخ البداية:</label>
+      <input type="date" id="symptomStart" class="settings-input">
+      <label style="font-size:0.85em; color:#555;">تاريخ النهاية (اختياري):</label>
+      <input type="date" id="symptomEnd" class="settings-input">
+      <label style="font-size:0.85em; color:#555;">الحالة:</label>
+      <select id="symptomType" class="settings-input">
+        <option value="مستمر">مستمر</option>
+        <option value="متقطع">متقطع</option>
+      </select>
+      <label style="font-size:0.85em; color:#555;">الشدة:</label>
+      <select id="symptomSeverity" class="settings-input">
+        <option value="خفيف">خفيف</option>
+        <option value="متوسط">متوسط</option>
+        <option value="حاد">حاد</option>
+      </select>
+      <input type="text" id="symptomNotes" class="settings-input" placeholder="ملاحظات (اختياري)">
+      <button class="save-w-btn" onclick="saveSymptom()">💾 حفظ العرض</button>
+      <button class="cancel-w-btn" onclick="closeSymptomForm()">❌ إلغاء</button>
+    </div>
+
+    <button class="settings-btn" style="background:#7f8c8d;" onclick="toggleCauseForm()">❓ سجل الأسباب المحتملة (تحت المراقبة)</button>
+    <div id="causeForm" class="settings-panel" style="border-color:#7f8c8d;">
+      <label style="font-size:0.85em; color:#555;">نوع السبب:</label>
+      <select id="causeType" class="settings-input">
+        <option value="أطعمة">أطعمة</option>
+        <option value="احتكاك ميكانيكي">احتكاك ميكانيكي</option>
+        <option value="جفاف جلدي">جفاف جلدي</option>
+        <option value="أحذية غير مناسبة">أحذية غير مناسبة</option>
+        <option value="أخرى">أخرى</option>
+      </select>
+      <input type="text" id="causeDesc" class="settings-input" placeholder="الوصف (مثال: شككت في الحليب، حذاء جديد)">
+      <input type="text" id="causeNotes" class="settings-input" placeholder="ملاحظات (اختياري)">
+      <button class="save-w-btn" onclick="saveCause()">💾 حفظ السبب</button>
+      <button class="cancel-w-btn" onclick="closeCauseForm()">❌ إلغاء</button>
+    </div>
+  </div>
+
   <button class="settings-btn" style="background:#2980b9;" onclick="toggleMealHistory()">📋 سجل الوجبات</button>
   <button class="activity-btn" style="background:#0e6251;" onclick="toggleActivityHistory()">👟 سجل الحركة</button>
 
@@ -179,6 +225,14 @@
 
   <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">🚻 سجل الإمساك</h3>
   <div id="constipationLogContent"></div>
+
+  <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">🩺 سجل الأعراض</h3>
+  <div class="hint-text">💡 اضغط مطولاً على العرض لحذفه</div>
+  <div id="symptomLogContent"></div>
+
+  <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">❓ سجل الأسباب المحتملة</h3>
+  <div class="hint-text">💡 اضغط مطولاً على السبب لحذفه</div>
+  <div id="causeLogContent"></div>
 </div>
 
 <!-- ================= باقي التبويبات ================= -->
@@ -192,6 +246,7 @@
 <div id="tab-activity-history" class="tab-content">
   <button class="settings-btn" style="background:#7f8c8d;" onclick="switchToWeightTab()">🔙 رجوع إلى الوزن</button>
   <h3 style="text-align:center; margin: 10px 0 5px; color: #2c3e50; font-size:1em;">👟 سجل الحركة والمشي</h3>
+  <div class="hint-text">💡 اضغط مطولاً على اليوم لحذف سجله بالكامل</div>
   <div id="activityHistoryContent"></div>
 </div>
 
@@ -298,18 +353,24 @@ const KEY_WEIGHT = 'weightLog';
 const KEY_HISTORY = 'mealsHistory';
 const KEY_ACTIVITY = 'activityLog';
 const KEY_CONSTIPATION = 'constipationLog';
+const KEY_SYMPTOMS = 'symptomsLog';
+const KEY_CAUSES = 'causesLog';
 
 let items = [];
 let weightLog = [];
 let mealsHistory = [];
 let activityLog = [];
 let constipationLog = [];
+let symptomsLog = [];
+let causesLog = [];
 
 try { items = JSON.parse(localStorage.getItem(KEY_ITEMS) || '[]'); } catch(e) { items = []; }
 try { weightLog = JSON.parse(localStorage.getItem(KEY_WEIGHT) || '[]'); } catch(e) { weightLog = []; }
 try { mealsHistory = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]'); } catch(e) { mealsHistory = []; }
 try { activityLog = JSON.parse(localStorage.getItem(KEY_ACTIVITY) || '[]'); } catch(e) { activityLog = []; }
 try { constipationLog = JSON.parse(localStorage.getItem(KEY_CONSTIPATION) || '[]'); } catch(e) { constipationLog = []; }
+try { symptomsLog = JSON.parse(localStorage.getItem(KEY_SYMPTOMS) || '[]'); } catch(e) { symptomsLog = []; }
+try { causesLog = JSON.parse(localStorage.getItem(KEY_CAUSES) || '[]'); } catch(e) { causesLog = []; }
 
 function safeSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {} }
 
@@ -484,7 +545,7 @@ function toggleMealDetails(idx) { const el = document.getElementById('meal-detai
 function toggleUpdateForm() {
   const f = document.getElementById('weightForm');
   if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeActivityForm(); closeConstipationForm(); document.getElementById('weightInputModal').value = ''; document.getElementById('waistInputModal').value = ''; f.classList.add('active'); }
+  else { closeActivityForm(); closeConstipationForm(); closeSymptomPanel(); document.getElementById('weightInputModal').value = ''; document.getElementById('waistInputModal').value = ''; f.classList.add('active'); }
 }
 function closeUpdateForm() { document.getElementById('weightForm').classList.remove('active'); }
 function saveWeightUpdate() {
@@ -506,7 +567,7 @@ function saveWeightUpdate() {
 function toggleActivityForm() {
   const f = document.getElementById('activityForm');
   if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeUpdateForm(); closeConstipationForm(); document.getElementById('stepsInputModal').value = ''; document.getElementById('minsInputModal').value = ''; f.classList.add('active'); }
+  else { closeUpdateForm(); closeConstipationForm(); closeSymptomPanel(); document.getElementById('stepsInputModal').value = ''; document.getElementById('minsInputModal').value = ''; f.classList.add('active'); }
 }
 function closeActivityForm() { document.getElementById('activityForm').classList.remove('active'); }
 function saveActivityUpdate() {
@@ -523,18 +584,51 @@ function saveActivityUpdate() {
   alert('✅ تم حفظ الحركة في السجل!');
 }
 function toggleActivityHistory() { switchTab('activity-history', null); document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); renderActivityHistory(); }
+
+let activityGroups = [];
 function renderActivityHistory() {
   try { activityLog = JSON.parse(localStorage.getItem(KEY_ACTIVITY) || '[]'); } catch(e) {}
   const content = document.getElementById('activityHistoryContent');
   if (activityLog.length === 0) { content.innerHTML = '<div class="empty-msg">لا يوجد سجل حركة بعد</div>'; return; }
-  content.innerHTML = activityLog.slice().reverse().map(e =>
-    `<div class="log-entry"><span>📅 ${e.date}</span><span>الخطوات: <b>${e.steps ?? '--'}</b> | المشي: <b>${e.mins ?? '--'}</b> د</span></div>`).join('');
+  const groups = {};
+  activityLog.forEach((a, origIdx) => {
+    const parts = a.date.split(' - ');
+    const dayDate = parts[0].trim();
+    const timeOnly = parts[1] ? parts[1].trim() : '';
+    if (!groups[dayDate]) { groups[dayDate] = { date: dayDate, steps: 0, mins: 0, entries: [], indices: [] }; }
+    groups[dayDate].steps += a.steps || 0;
+    groups[dayDate].mins += a.mins || 0;
+    groups[dayDate].entries.push({ time: timeOnly, steps: a.steps, mins: a.mins });
+    groups[dayDate].indices.push(origIdx);
+  });
+  activityGroups = Object.values(groups).reverse();
+  content.innerHTML = activityGroups.map((g, gIdx) => {
+    const detailsHtml = g.entries.map(entry =>
+      `<div class="meal-detail-row"><span>🕒 ${entry.time}</span><span>الخطوات: <b>${entry.steps ?? '--'}</b> | المشي: <b>${entry.mins ?? '--'}</b> د</span></div>`
+    ).join('');
+    return `<div class="meal-history-item" onmousedown="startActPress(${gIdx})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startActPress(${gIdx})" ontouchend="cancelPress()" ontouchmove="cancelPress()" onclick="toggleActDetails(${gIdx})">
+        <div class="meal-history-header"><span>📅 ${g.date}</span><span>👟 ${g.steps} خطوة | ⏱️ ${g.mins} د</span></div>
+        <div class="meal-history-summary"><span>اضغط لعرض الجلسات</span></div>
+        <div id="act-details-${gIdx}" class="meal-details">${detailsHtml}</div></div>`;
+  }).join('');
 }
+function startActPress(gIdx) {
+  pressTimer = setTimeout(() => {
+    if (confirm("هل تريد حذف سجل حركة هذا اليوم نهائياً؟")) {
+      try { activityLog = JSON.parse(localStorage.getItem(KEY_ACTIVITY) || '[]'); } catch(e) {}
+      const toDelete = activityGroups[gIdx].indices;
+      activityLog = activityLog.filter((_, idx) => !toDelete.includes(idx));
+      safeSet(KEY_ACTIVITY, activityLog);
+      renderActivityHistory();
+    }
+  }, 800);
+}
+function toggleActDetails(idx) { const el = document.getElementById('act-details-' + idx); if (el) el.classList.toggle('active'); }
 
 function toggleConstipationForm() {
   const f = document.getElementById('constipationForm');
   if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeUpdateForm(); closeActivityForm(); f.classList.add('active'); }
+  else { closeUpdateForm(); closeActivityForm(); closeSymptomPanel(); f.classList.add('active'); }
 }
 function closeConstipationForm() { document.getElementById('constipationForm').classList.remove('active'); }
 function saveConstipation(level) {
@@ -553,6 +647,97 @@ function renderConstipationLog() {
   const labels = { none: '🟢 لا إمساك', mild: '🟡 خفيف', moderate: '🟠 متوسط', severe: '🔴 حاد' };
   content.innerHTML = constipationLog.slice().reverse().map(e =>
     `<div class="log-entry"><span>📅 ${e.date}</span><span><b>${labels[e.level] || e.level}</b></span></div>`).join('');
+}
+
+function toggleSymptomPanel() {
+  const f = document.getElementById('symptomPanel');
+  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
+  else { closeUpdateForm(); closeActivityForm(); closeConstipationForm(); f.classList.add('active'); }
+}
+function toggleSymptomForm() {
+  const f = document.getElementById('symptomForm');
+  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
+  else { closeCauseForm(); f.classList.add('active'); }
+}
+function closeSymptomForm() { document.getElementById('symptomForm').classList.remove('active'); }
+function saveSymptom() {
+  const name = document.getElementById('symptomName').value.trim();
+  if (!name) { alert('أدخل اسم العرض'); return; }
+  const place = document.getElementById('symptomPlace').value.trim();
+  const start = document.getElementById('symptomStart').value;
+  const end = document.getElementById('symptomEnd').value;
+  const type = document.getElementById('symptomType').value;
+  const severity = document.getElementById('symptomSeverity').value;
+  const notes = document.getElementById('symptomNotes').value.trim();
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('ar-EG') + ' - ' + now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  symptomsLog.push({ date: dateStr, name, place, start, end, type, severity, notes });
+  safeSet(KEY_SYMPTOMS, symptomsLog);
+  closeSymptomForm();
+  renderSymptomLog();
+  alert('✅ تم حفظ العرض!');
+}
+let symptomPressTimer;
+function startSymptomPress(idx) {
+  symptomPressTimer = setTimeout(() => {
+    if (confirm("حذف هذا العرض؟")) {
+      try { symptomsLog = JSON.parse(localStorage.getItem(KEY_SYMPTOMS) || '[]'); } catch(e) {}
+      symptomsLog = symptomsLog.filter((_, i) => i !== idx);
+      safeSet(KEY_SYMPTOMS, symptomsLog);
+      renderSymptomLog();
+    }
+  }, 800);
+}
+function renderSymptomLog() {
+  try { symptomsLog = JSON.parse(localStorage.getItem(KEY_SYMPTOMS) || '[]'); } catch(e) {}
+  const content = document.getElementById('symptomLogContent');
+  if (symptomsLog.length === 0) { content.innerHTML = '<div class="empty-msg">لا يوجد سجل أعراض بعد</div>'; return; }
+  content.innerHTML = symptomsLog.map((e, i) =>
+    `<div class="log-entry" onmousedown="startSymptomPress(${i})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startSymptomPress(${i})" ontouchend="cancelPress()" ontouchmove="cancelPress()">
+      <span>📅 ${e.date}<br><b>${e.name}</b> ${e.place ? '(' + e.place + ')' : ''}</span>
+      <span>${e.type} | ${e.severity}<br><small>${e.start || '--'} → ${e.end || '--'}</small></span>
+    </div>`).join('');
+}
+
+function toggleCauseForm() {
+  const f = document.getElementById('causeForm');
+  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
+  else { closeSymptomForm(); f.classList.add('active'); }
+}
+function closeCauseForm() { document.getElementById('causeForm').classList.remove('active'); }
+function saveCause() {
+  const type = document.getElementById('causeType').value;
+  const desc = document.getElementById('causeDesc').value.trim();
+  if (!desc) { alert('أدخل وصف السبب'); return; }
+  const notes = document.getElementById('causeNotes').value.trim();
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('ar-EG') + ' - ' + now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  causesLog.push({ date: dateStr, type, desc, notes });
+  safeSet(KEY_CAUSES, causesLog);
+  closeCauseForm();
+  renderCauseLog();
+  alert('✅ تم حفظ السبب المحتمل!');
+}
+let causePressTimer;
+function startCausePress(idx) {
+  causePressTimer = setTimeout(() => {
+    if (confirm("حذف هذا السبب؟")) {
+      try { causesLog = JSON.parse(localStorage.getItem(KEY_CAUSES) || '[]'); } catch(e) {}
+      causesLog = causesLog.filter((_, i) => i !== idx);
+      safeSet(KEY_CAUSES, causesLog);
+      renderCauseLog();
+    }
+  }, 800);
+}
+function renderCauseLog() {
+  try { causesLog = JSON.parse(localStorage.getItem(KEY_CAUSES) || '[]'); } catch(e) {}
+  const content = document.getElementById('causeLogContent');
+  if (causesLog.length === 0) { content.innerHTML = '<div class="empty-msg">لا يوجد سجل أسباب بعد</div>'; return; }
+  content.innerHTML = causesLog.map((e, i) =>
+    `<div class="log-entry" onmousedown="startCausePress(${i})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startCausePress(${i})" ontouchend="cancelPress()" ontouchmove="cancelPress()">
+      <span>📅 ${e.date}<br><b>${e.type}</b>: ${e.desc}</span>
+      <span>${e.notes || ''}</span>
+    </div>`).join('');
 }
 
 function renderWeightLog() {
@@ -582,6 +767,8 @@ function updateSummary() {
 renderMeals();
 renderWeightLog();
 renderConstipationLog();
+renderSymptomLog();
+renderCauseLog();
 updateSummary();
 </script>
 </body>
