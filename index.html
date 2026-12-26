@@ -72,7 +72,6 @@
   <button class="tab-btn" onclick="switchTab('deep', this)">🔬 متقدم</button>
 </div>
 
-<!-- ================= تبويب الوجبات ================= -->
 <div id="tab-meals" class="tab-content active">
   <select id="mainSelect" class="select-box">
     <option value="">-- اختر الصنف --</option>
@@ -146,7 +145,6 @@
   <button class="clear-btn" onclick="clearAllMeals()">🗑️ مسح الوجبات الحالية</button>
 </div>
 
-<!-- ================= تبويب الوزن ================= -->
 <div id="tab-weight" class="tab-content">
   <button class="settings-btn" onclick="toggleUpdateForm()">📝 تحديث الوزن والخصر</button>
   <div id="weightForm" class="settings-panel">
@@ -226,16 +224,11 @@
   <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">🚻 سجل الإمساك</h3>
   <div id="constipationLogContent"></div>
 
-  <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">🩺 سجل الأعراض</h3>
-  <div class="hint-text">💡 اضغط مطولاً على العرض لحذفه</div>
-  <div id="symptomLogContent"></div>
-
-  <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">❓ سجل الأسباب المحتملة</h3>
-  <div class="hint-text">💡 اضغط مطولاً على السبب لحذفه</div>
-  <div id="causeLogContent"></div>
+  <h3 style="text-align:center; margin: 15px 0 5px; color: #2c3e50; font-size:1em;">🩺 سجل الأعراض / الأسباب</h3>
+  <div class="hint-text">💡 اضغط مطولاً على أي عنصر لحذفه</div>
+  <div id="combinedLogContent"></div>
 </div>
 
-<!-- ================= باقي التبويبات ================= -->
 <div id="tab-meals-history" class="tab-content">
   <button class="settings-btn" style="background:#7f8c8d;" onclick="switchToWeightTab()">🔙 رجوع إلى الوزن</button>
   <h3 style="text-align:center; margin: 10px 0 5px; color: #2c3e50; font-size:1em;">📋 سجل الوجبات المحفوظة</h3>
@@ -542,10 +535,19 @@ function cancelPress() { clearTimeout(pressTimer); }
 function toggleMealHistory() { switchTab('meals-history', null); document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); renderMealsHistory(); }
 function toggleMealDetails(idx) { const el = document.getElementById('meal-details-' + idx); if (el) el.classList.toggle('active'); }
 
+/* ===== أزرار فتح/إغلاق اللوحات ===== */
+function closeAllPanels() {
+  document.querySelectorAll('.settings-panel, .activity-panel, .constipation-panel, .symptom-panel').forEach(p => p.classList.remove('active'));
+}
 function toggleUpdateForm() {
   const f = document.getElementById('weightForm');
-  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeActivityForm(); closeConstipationForm(); closeSymptomPanel(); document.getElementById('weightInputModal').value = ''; document.getElementById('waistInputModal').value = ''; f.classList.add('active'); }
+  const wasActive = f.classList.contains('active');
+  closeAllPanels();
+  if (!wasActive) {
+    document.getElementById('weightInputModal').value = '';
+    document.getElementById('waistInputModal').value = '';
+    f.classList.add('active');
+  }
 }
 function closeUpdateForm() { document.getElementById('weightForm').classList.remove('active'); }
 function saveWeightUpdate() {
@@ -566,8 +568,13 @@ function saveWeightUpdate() {
 
 function toggleActivityForm() {
   const f = document.getElementById('activityForm');
-  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeUpdateForm(); closeConstipationForm(); closeSymptomPanel(); document.getElementById('stepsInputModal').value = ''; document.getElementById('minsInputModal').value = ''; f.classList.add('active'); }
+  const wasActive = f.classList.contains('active');
+  closeAllPanels();
+  if (!wasActive) {
+    document.getElementById('stepsInputModal').value = '';
+    document.getElementById('minsInputModal').value = '';
+    f.classList.add('active');
+  }
 }
 function closeActivityForm() { document.getElementById('activityForm').classList.remove('active'); }
 function saveActivityUpdate() {
@@ -627,8 +634,9 @@ function toggleActDetails(idx) { const el = document.getElementById('act-details
 
 function toggleConstipationForm() {
   const f = document.getElementById('constipationForm');
-  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeUpdateForm(); closeActivityForm(); closeSymptomPanel(); f.classList.add('active'); }
+  const wasActive = f.classList.contains('active');
+  closeAllPanels();
+  if (!wasActive) f.classList.add('active');
 }
 function closeConstipationForm() { document.getElementById('constipationForm').classList.remove('active'); }
 function saveConstipation(level) {
@@ -651,13 +659,15 @@ function renderConstipationLog() {
 
 function toggleSymptomPanel() {
   const f = document.getElementById('symptomPanel');
-  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeUpdateForm(); closeActivityForm(); closeConstipationForm(); f.classList.add('active'); }
+  const wasActive = f.classList.contains('active');
+  closeAllPanels();
+  if (!wasActive) f.classList.add('active');
 }
 function toggleSymptomForm() {
   const f = document.getElementById('symptomForm');
-  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeCauseForm(); f.classList.add('active'); }
+  const wasActive = f.classList.contains('active');
+  document.getElementById('causeForm').classList.remove('active');
+  if (!wasActive) f.classList.add('active'); else f.classList.remove('active');
 }
 function closeSymptomForm() { document.getElementById('symptomForm').classList.remove('active'); }
 function saveSymptom() {
@@ -674,35 +684,14 @@ function saveSymptom() {
   symptomsLog.push({ date: dateStr, name, place, start, end, type, severity, notes });
   safeSet(KEY_SYMPTOMS, symptomsLog);
   closeSymptomForm();
-  renderSymptomLog();
+  renderCombinedLog();
   alert('✅ تم حفظ العرض!');
 }
-let symptomPressTimer;
-function startSymptomPress(idx) {
-  symptomPressTimer = setTimeout(() => {
-    if (confirm("حذف هذا العرض؟")) {
-      try { symptomsLog = JSON.parse(localStorage.getItem(KEY_SYMPTOMS) || '[]'); } catch(e) {}
-      symptomsLog = symptomsLog.filter((_, i) => i !== idx);
-      safeSet(KEY_SYMPTOMS, symptomsLog);
-      renderSymptomLog();
-    }
-  }, 800);
-}
-function renderSymptomLog() {
-  try { symptomsLog = JSON.parse(localStorage.getItem(KEY_SYMPTOMS) || '[]'); } catch(e) {}
-  const content = document.getElementById('symptomLogContent');
-  if (symptomsLog.length === 0) { content.innerHTML = '<div class="empty-msg">لا يوجد سجل أعراض بعد</div>'; return; }
-  content.innerHTML = symptomsLog.map((e, i) =>
-    `<div class="log-entry" onmousedown="startSymptomPress(${i})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startSymptomPress(${i})" ontouchend="cancelPress()" ontouchmove="cancelPress()">
-      <span>📅 ${e.date}<br><b>${e.name}</b> ${e.place ? '(' + e.place + ')' : ''}</span>
-      <span>${e.type} | ${e.severity}<br><small>${e.start || '--'} → ${e.end || '--'}</small></span>
-    </div>`).join('');
-}
-
 function toggleCauseForm() {
   const f = document.getElementById('causeForm');
-  if (f.className.indexOf('active') !== -1) { f.classList.remove('active'); }
-  else { closeSymptomForm(); f.classList.add('active'); }
+  const wasActive = f.classList.contains('active');
+  document.getElementById('symptomForm').classList.remove('active');
+  if (!wasActive) f.classList.add('active'); else f.classList.remove('active');
 }
 function closeCauseForm() { document.getElementById('causeForm').classList.remove('active'); }
 function saveCause() {
@@ -715,29 +704,58 @@ function saveCause() {
   causesLog.push({ date: dateStr, type, desc, notes });
   safeSet(KEY_CAUSES, causesLog);
   closeCauseForm();
-  renderCauseLog();
+  renderCombinedLog();
   alert('✅ تم حفظ السبب المحتمل!');
 }
-let causePressTimer;
-function startCausePress(idx) {
-  causePressTimer = setTimeout(() => {
-    if (confirm("حذف هذا السبب؟")) {
-      try { causesLog = JSON.parse(localStorage.getItem(KEY_CAUSES) || '[]'); } catch(e) {}
-      causesLog = causesLog.filter((_, i) => i !== idx);
-      safeSet(KEY_CAUSES, causesLog);
-      renderCauseLog();
+
+/* ===== سجل موحد: الأعراض + الأسباب ===== */
+let combinedItems = [];
+let combinedPressTimer;
+function buildCombined() {
+  try { symptomsLog = JSON.parse(localStorage.getItem(KEY_SYMPTOMS) || '[]'); } catch(e) { symptomsLog = []; }
+  try { causesLog = JSON.parse(localStorage.getItem(KEY_CAUSES) || '[]'); } catch(e) { causesLog = []; }
+  const list = [];
+  symptomsLog.forEach((s, i) => list.push({ kind: 'symptom', idx: i, date: s.date, data: s }));
+  causesLog.forEach((c, i) => list.push({ kind: 'cause', idx: i, date: c.date, data: c }));
+  list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  combinedItems = list;
+  return list;
+}
+function renderCombinedLog() {
+  const list = buildCombined();
+  const content = document.getElementById('combinedLogContent');
+  if (list.length === 0) { content.innerHTML = '<div class="empty-msg">لا يوجد سجل أعراض/أسباب بعد</div>'; return; }
+  content.innerHTML = list.map((item, i) => {
+    if (item.kind === 'symptom') {
+      const e = item.data;
+      return `<div class="log-entry" onmousedown="startCombinedPress(${i})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startCombinedPress(${i})" ontouchend="cancelPress()" ontouchmove="cancelPress()">
+        <span>📅 ${e.date}<br>🩺 <b>${e.name}</b> ${e.place ? '(' + e.place + ')' : ''}</span>
+        <span>${e.type} | ${e.severity}<br><small>${e.start || '--'} → ${e.end || '--'}</small></span>
+      </div>`;
+    } else {
+      const e = item.data;
+      return `<div class="log-entry" onmousedown="startCombinedPress(${i})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startCombinedPress(${i})" ontouchend="cancelPress()" ontouchmove="cancelPress()">
+        <span>📅 ${e.date}<br>❓ <b>${e.type}</b>: ${e.desc}</span>
+        <span>${e.notes || ''}</span>
+      </div>`;
+    }
+  }).join('');
+}
+function startCombinedPress(i) {
+  combinedPressTimer = setTimeout(() => {
+    if (confirm("حذف هذا العنصر؟")) {
+      const it = combinedItems[i];
+      if (!it) return;
+      if (it.kind === 'symptom') {
+        symptomsLog.splice(it.idx, 1);
+        safeSet(KEY_SYMPTOMS, symptomsLog);
+      } else {
+        causesLog.splice(it.idx, 1);
+        safeSet(KEY_CAUSES, causesLog);
+      }
+      renderCombinedLog();
     }
   }, 800);
-}
-function renderCauseLog() {
-  try { causesLog = JSON.parse(localStorage.getItem(KEY_CAUSES) || '[]'); } catch(e) {}
-  const content = document.getElementById('causeLogContent');
-  if (causesLog.length === 0) { content.innerHTML = '<div class="empty-msg">لا يوجد سجل أسباب بعد</div>'; return; }
-  content.innerHTML = causesLog.map((e, i) =>
-    `<div class="log-entry" onmousedown="startCausePress(${i})" onmouseup="cancelPress()" onmouseleave="cancelPress()" ontouchstart="startCausePress(${i})" ontouchend="cancelPress()" ontouchmove="cancelPress()">
-      <span>📅 ${e.date}<br><b>${e.type}</b>: ${e.desc}</span>
-      <span>${e.notes || ''}</span>
-    </div>`).join('');
 }
 
 function renderWeightLog() {
@@ -767,8 +785,7 @@ function updateSummary() {
 renderMeals();
 renderWeightLog();
 renderConstipationLog();
-renderSymptomLog();
-renderCauseLog();
+renderCombinedLog();
 updateSummary();
 </script>
 </body>
